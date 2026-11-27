@@ -77,13 +77,6 @@
       <specular>0.2 0.2 0.2 1</specular>
       <direction>-0.5 0.1 -0.9</direction>
     </light>
-    <model name="aws_robomaker_hospital_floor_01_floor_1">
-      <include>
-        <uri>model://aws_robomaker_hospital_floor_01_floor</uri>
-        <static>true</static>
-        <pose>-0.001425 -0.014447 0 0 -0 0</pose>
-      </include>
-    </model>
     <model name="aws_robomaker_hospital_floor_01_walls_1">
       <include>
         <uri>model://aws_robomaker_hospital_floor_01_walls</uri>
@@ -210,20 +203,6 @@
         <pose>11.1179 -14.6493 0 0 0 -3.13599</pose>
       </include>
     </model>
-    <model name="Chair_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Chair</uri>
-        <static>true</static>
-        <pose>-0.603067 -0.77859 -1e-05 0 0 -1.54998</pose>
-      </include>
-    </model>
-    <model name="Chair_2">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Chair</uri>
-        <static>true</static>
-        <pose>0.626494 -0.743667 -0 0 1e-06 -1.53446</pose>
-      </include>
-    </model>
     <model name="Scrubs_1">
       <include>
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Scrubs</uri>
@@ -238,32 +217,11 @@
         <pose>0.054597 4.05849 0 0 -0 3.12413</pose>
       </include>
     </model>
-    <model name="PatientWheelChair_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PatientWheelChair</uri>
-        <static>true</static>
-        <pose>-5.46091 1.23577 0 0 0 -1.54828</pose>
-      </include>
-    </model>
     <model name="Scrubs_3">
       <include>
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Scrubs</uri>
         <static>true</static>
         <pose>-5.38513 1.82526 0 0 0 -1.63757</pose>
-      </include>
-    </model>
-    <model name="WhiteChipChair_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/WhiteChipChair</uri>
-        <static>true</static>
-        <pose>-8.87142 9.15707 -7.57769e+08 0 -0.152685 0</pose>
-      </include>
-    </model>
-    <model name="TrolleyBed_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/TrolleyBed</uri>
-        <static>true</static>
-        <pose>4.85934 -4.87229 -7.57769e+08 0 -1e-06 0</pose>
       </include>
     </model>
     <model name="SurgicalTrolley_1">
@@ -278,62 +236,6 @@
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/CGMClassic</uri>
         <static>true</static>
         <pose>-11.2304 -21.1134 0 0 0 -3.11834</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-7.9025 6.49258 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_2">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-7.89464 8.01997 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_3">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-6.39087 6.45458 0 0 0 -3.13096</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_4">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-6.41405 8.00716 0 0 0 -3.13096</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_5">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-6.32415 6.47504 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_6">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-6.32415 8.03277 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_7">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-4.83084 6.47504 0 0 0 -3.13096</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_8">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>-4.85665 8.03277 0 0 0 -3.13096</pose>
       </include>
     </model>
     <model name="VisitorKidSit_1">
@@ -355,62 +257,6 @@
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/AdjTable</uri>
         <static>true</static>
         <pose>1.2174 -5.60888 0 0 0 -0.008733</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_9">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>8.18933 6.61196 0 0 -0 3.13621</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_10">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>8.18939 8.16786 0 0 -0 3.13621</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_11">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>6.80281 6.60106 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_12">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>6.80281 8.1542 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_13">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>6.73748 6.5915 0 0 -0 3.13621</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_14">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>6.7505 8.15453 0 0 -0 3.13621</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_15">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>5.17897 6.59309 0 0 -0 0</pose>
-      </include>
-    </model>
-    <model name="PotatoChipChair_16">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PotatoChipChair</uri>
-        <static>true</static>
-        <pose>5.1811 8.14489 0 0 -0 0</pose>
       </include>
     </model>
     <model name="aws_robomaker_residential_CoffeeTable_01_1">
@@ -733,13 +579,6 @@
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/AnesthesiaMachine</uri>
         <static>true</static>
         <pose>-1.28478 -21.1127 0 0 0 -3.12971</pose>
-      </include>
-    </model>
-    <model name="TrolleyBedPatient_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/TrolleyBedPatient</uri>
-        <static>true</static>
-        <pose>-1.83202 -19.2612 0 0 -0 0</pose>
       </include>
     </model>
     <model name="Scrubs_4">
@@ -1120,13 +959,6 @@
         <pose>10.9586 0.159483 0 0 0 -1.58306</pose>
       </include>
     </model>
-    <model name="MalePatientBed_1">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/MalePatientBed</uri>
-        <static>true</static>
-        <pose>11.3771 -7.38891 0.001658 -1e-06 1e-06 3.11598</pose>
-      </include>
-    </model>
     <model name="CGMClassic_9">
       <include>
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/CGMClassic</uri>
@@ -1246,13 +1078,6 @@
         <pose>3.85701 14.8779 1.69742 0 -0 0</pose>
       </include>
     </model>
-    <model name="Chair_3">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Chair</uri>
-        <static>true</static>
-        <pose>-1.37633 -0.795802 0 -1e-06 0 -1.54998</pose>
-      </include>
-    </model>
     <model name="XRayMachine_1">
       <include>
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/XRayMachine</uri>
@@ -1335,13 +1160,6 @@
         <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/VendingMachine</uri>
         <static>true</static>
         <pose>8.35378 9.64852 -3e-06 -6e-06 0 0</pose>
-      </include>
-    </model>
-    <model name="Chair_4">
-      <include>
-        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Chair</uri>
-        <static>true</static>
-        <pose>1.30985 -0.727185 -0 0 0 -1.53446</pose>
       </include>
     </model>
   </world>

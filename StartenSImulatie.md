@@ -320,3 +320,15 @@ niets over de werking.
 | `navigation/blocked = true` zonder obstakel | Waypoint te dicht bij een muur, of `progress_timeout_s` lang geen voortgang (log `controller_server`) |
 | bt_navigator: `Could not load library` / `Node not recognized` | Plugin niet gebouwd, of ontbreekt in `HOSPITAL_BT_PLUGINS` |
 | Knipperlicht ziet bocht bij waypoint pas bij het draaien | Route via **Waypoint Following** gestart, of `hospital_robot_bt_nodes` niet opnieuw gebouwd |
+
+
+## 11 Exploratie Starten
+| Voor je start |
+| Je moet in de docker zitten in 2 terminals door '~/ros2_docker/start.sh' |
+| dan binnen de ros2_ws/src moet je in terminal 1: ros2 launch hospital_robot_bringup explore.launch.py |
+| Dan om te starten in de sim in terminal 2: ros2 run frontier_exploration_ros2 frontier_exploration_ctl start |
+| Om de exploratie te stoppen gebruik je natuurlijk stop |
+| Ctrl + C om hele sim af te sluiten |
+
+| Gemaakte kaart opslaan door: "ros2 run nav2_map_server map_saver_cli -f /ros2_ws/maps/ziekenhuis_explored" |
+
