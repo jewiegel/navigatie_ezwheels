@@ -102,6 +102,10 @@ def generate_launch_description():
         # Meshes van de AWS-ziekenhuiswereld (git clone naast dit pakket); de meubels komen van Gazebo Fuel.
         AppendEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH',
                                '/ros2_ws/src/aws-robomaker-hospital-world/models'),
+        # hospital_aws.sdf: dezelfde modellen met collision = visual (maak_modellen.py). Uit src,
+        # want de texturen zijn relatieve symlinks naar de AWS-clone hierboven.
+        AppendEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH',
+                               '/ros2_ws/src/navigatie_ezwheels/models/hospital_aws_exact'),
         # Fuel-cache in de gemounte workspace, anders downloadt elke nieuwe container ~56 MB opnieuw.
         SetEnvironmentVariable('IGN_FUEL_CACHE_PATH', '/ros2_ws/fuel_cache'),
         rsp,

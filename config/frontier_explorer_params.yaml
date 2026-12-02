@@ -94,7 +94,7 @@ frontier_explorer:
 
      # Minimum seconds between consecutive goal preemption attempts.
     # Also effects performance.
-    goal_preemption_min_interval_s: 2.0
+    goal_preemption_min_interval_s: 10.0
 
     # Skip the active frontier goal if it becomes blocked.
     goal_skip_on_blocked_goal: true
@@ -183,7 +183,7 @@ frontier_explorer:
     # This removes tiny fragments caused by noise or partial unknown boundaries.
     # Lower values increase responsiveness but can create jittery micro-goals.
     # Higher values stabilize behavior but may ignore narrow real openings.
-    min_frontier_size_cells: 5
+    min_frontier_size_cells: 22
 
     # Spatial sigma of the bilateral filter in map cells.
     # Larger values smooth over wider neighborhoods before frontier extraction.
