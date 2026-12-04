@@ -68,13 +68,6 @@ def generate_launch_description():
                                    '-Y', LaunchConfiguration('yaw')],
                         output='screen')
     
-    joint_state_publisher = Node(
-    package='joint_state_publisher',
-    executable='joint_state_publisher',
-    name='joint_state_publisher',
-    parameters=[{'use_sim_time': True}],
-)
-    
     # De Bridge configuratie
     bridge = Node(
         package='ros_gz_bridge',
@@ -113,6 +106,5 @@ def generate_launch_description():
         twist_mux,
         spawn_entity,
         bridge,
-        joint_state_publisher,
         OpaqueFunction(function=walking_people),
     ])
