@@ -2,8 +2,11 @@
 
 Gebruik (na het aanpassen van maten of kleuren):  python3 maak_model.py > model.sdf
 Andere stand van de zwenkwielen (graden, kar-frame):  python3 maak_model.py 0 0 0 0 > ...
+Meerijdende kar (sim.launch.py with_cart:=true; alleen visuals, vast aan de robot):
+  python3 maak_model.py --xacro > ../../description/meerijdende_kar.xacro
 """
 import math
+import re
 import sys
 
 # Maten van de echte kar: 84,5 cm breed, 70 cm lang, zwenkwielen 22 cm, 233 mm hoog. De
@@ -27,15 +30,16 @@ BRACKET_END = 0.12                # uiteinden lopen tot zover voor en achter het
 BRACKET_LEG = 0.025               # lengte van elk uiteinde (langs het wiel)
 BRACKET_TOP = 0.20                # daarboven loopt de boog over het hele wiel
 # Stand van elk zwenkwiel (graden, kar-frame): verschillend, zoals na wat duwen.
-CASTOR_YAW = [float(a) for a in sys.argv[1:5]] if len(sys.argv) > 4 else [20, 160, -15, 35]
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+CASTOR_YAW = [float(a) for a in ARGS[:4]] if len(ARGS) > 3 else [20, 160, -15, 35]
 TUBE_R, WIRE_R = 0.0125, 0.003    # frame-buis, gaasdraad
 BOTTOM, TOP = PLATE_Z1 + 0.03, H - 0.03
 BLUE = '<material><ambient>0.05 0.2 0.75 1</ambient><diffuse>0.05 0.25 0.85 1</diffuse><specular>0.3 0.3 0.3 1</specular></material>'
 PLASTIC = '<material><ambient>0.05 0.18 0.6 1</ambient><diffuse>0.08 0.25 0.75 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>'
 WHITE = '<material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>'
 GREY = '<material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material>'
-# Gazebo laat de zwenkwielen niet draaien: zonder wrijving glijdt de kar mee met de robot
-# (DetachableJoint, zie gazebo_control.xacro) in plaats van over de vloer te slepen.
+# Na dock_cart neemt de robot de kar mee met een starre koppeling (DetachableJoint,
+# gazebo_control.xacro). Gazebo laat de zwenkwielen niet draaien: daarom zonder wrijving.
 FRICTIONLESS = '<surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface>'
 SLOT = '<material><ambient>0.02 0.06 0.25 1</ambient><diffuse>0.02 0.08 0.3 1</diffuse></material>'
 out = []
@@ -48,6 +52,21 @@ def visual(geom, pose, mat, collide=False, surface=''):
     out.append(f'      <visual name="v{n}"><pose>{pose}</pose><geometry>{geom}</geometry>{mat}</visual>')
     if collide:
         out.append(f'      <collision name="c{n}"><pose>{pose}</pose><geometry>{geom}</geometry>{surface}</collision>')
+
+
+def urdf_visual(line):
+    """Een SDF-visual zoals visual() hem schrijft, in URDF-vorm."""
+    def tag(name):
+        return re.search(f'<{name}>(.*?)</{name}>', line).group(1).split()
+    pose = tag('pose')
+    xyz, rpy = ' '.join(pose[:3]), ' '.join(pose[3:])
+    if '<box>' in line:
+        geom = '<box size="%s"/>' % ' '.join(tag('size'))
+    else:
+        geom = '<cylinder radius="%s" length="%s"/>' % (tag('radius')[0], tag('length')[0])
+    rgba = ' '.join(tag('diffuse'))
+    return (f'    <visual><origin xyz="{xyz}" rpy="{rpy}"/><geometry>{geom}</geometry>'
+            f'<material name="kar_{rgba}"><color rgba="{rgba}"/></material></visual>')
 
 
 def box(sx, sy, sz, x, y, z, mat, collide=False, yaw=0.0):
@@ -120,6 +139,27 @@ for y in (y0, y1):                              # zijkanten
 
 mass, ixx = 35.0, 35.0 * (W ** 2 + H ** 2) / 12
 body = '\n'.join(out)
+if '--xacro' in sys.argv:
+    # Alleen de visuals, met kar-midden op base_footprint (= gedockt, drive_in_extra 0). Geen
+    # collisions: de kar vliegt mee zonder natuurkunde. Een starre koppeling met de wielen op
+    # de vloer liet de aandrijfwielen doordraaien.
+    visuals = '\n'.join(urdf_visual(line) for line in out if '<visual' in line)
+    sys.stdout.write(f'''<?xml version="1.0"?>
+<!-- Gegenereerd door models/rolcontainer/maak_model.py (optie xacro): de kar als meerijdende
+     visuals van de robot (de lidar in Gazebo ziet ze). Niet met de hand aanpassen. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <link name="meerijdende_kar">
+{visuals}
+    <inertial><mass value="0.01"/><inertia ixx="1e-5" iyy="1e-5" izz="1e-5" ixy="0" ixz="0" iyz="0"/></inertial>
+  </link>
+  <joint name="meerijdende_kar_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="meerijdende_kar"/>
+    <origin xyz="0 0 0"/>
+  </joint>
+</robot>
+''')
+    sys.exit()
 sys.stdout.write(f'''<?xml version="1.0"?>
 <!-- Driezijdige rolcontainer naar de echte kar: 0.845 m breed (y), 0.70 m lang (x), wielen
      0.22 m met ijzeren beugel, draai-assen 0.62 x 0.70 m; bodem op poten met 0.33 m vrije

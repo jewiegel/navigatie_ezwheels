@@ -21,6 +21,26 @@ cd /ros2_ws && colcon build && source install/setup.bash
 - Na het verwijderen of hernoemen van bestanden: schoon bouwen
   (`rm -rf build install log && colcon build`). colcon haalt niets weg uit `install/`.
 
+### Met meer mensen op hetzelfde netwerk
+
+De container draait met `--net=host`. Zonder afscheiding zien ROS 2 (standaard
+`ROS_DOMAIN_ID` 0) en Gazebo elkaar over het hele netwerk: je collega komt in jouw
+simulatie terecht, nodes met dezelfde naam lopen door elkaar en twee `/clock`s geven
+`Detected jump back in time`. Zet daarom in `~/ros2_docker/start.sh`, bij `docker run` én
+`docker exec`, een eigen domein en Gazebo-partitie:
+
+```bash
+ISOLATIE=(-e ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-11} -e IGN_PARTITION=${USER}_$(hostname))
+docker exec -it "${ISOLATIE[@]}" ...      # en "${ISOLATIE[@]}" in docker run
+```
+
+- Ieder een **ander** nummer (0–101), bv. 11 en 12. Spreek ze af in het team.
+- Geldt voor elke nieuwe terminal via `start.sh`; oude terminals eerst sluiten.
+- Echte robot: daar juist het domein van de EZ-Way-software, zie [startup.md](startup.md):
+  `ROS_DOMAIN_ID=<id> ~/ros2_docker/start.sh`.
+- Controleren: `ros2 node list | sort | uniq -d` geeft niets, en `ros2 node list` toont
+  alleen je eigen nodes.
+
 | Pakket | Inhoud |
 |---|---|
 | `my_bot` | robotmodel, wereld, Nav2-config, eigen Python-nodes |

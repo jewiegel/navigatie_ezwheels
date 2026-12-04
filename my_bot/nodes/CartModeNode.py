@@ -22,6 +22,7 @@ Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   cart_center_x            kar-midden t.o.v. base_link = -dock_cart.drive_in_extra (0.0)
   margin                   zover steken gedraaide zwenkwielen buiten de kar uit (0.13)
   robot_radius             zoals in de Nav2-params, voetafdruk zonder kar    (0.22)
+  attached                 beginstand: True = start met de kar al gekoppeld  (False)
 """
 import math
 
@@ -70,7 +71,7 @@ class CartModeNode(Node):
                                for c in COSTMAPS)}
         self.create_timer(1.0, self._resend_to_new_costmaps)
         self.create_service(SetBool, 'cart/set_attached', self._on_set_attached)
-        self._set_attached(False)
+        self._set_attached(param('attached', False))
 
     def _on_set_attached(self, req, res):
         self._set_attached(req.data)

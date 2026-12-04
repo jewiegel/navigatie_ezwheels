@@ -25,7 +25,8 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import (
+    DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -34,6 +35,40 @@ from launch_ros.actions import Node
 # Gazebo needs a few seconds before /clock, the lidar and /tf exist; earlier gives TF errors.
 NAV_START_DELAY_S = 8.0
 CART_POSE = (6.0, 6.6, 0.0)   # vaste plek van de kar (map = Gazebo-wereld), in de lege kamer
+
+
+def _cart(context):
+    """Kar en cart_mode.
+
+    with_cart:=true: de kar zit vanaf de start vast aan de robot (meerijdende_kar.xacro in
+    het robotmodel, zonder natuurkunde) en cart_mode begint gekoppeld.
+    Anders staat de kar los op CART_POSE (kar_docken); na dock_cart neemt de robot hem mee
+    via de DetachableJoint, aangestuurd door sim_cart_coupler."""
+    with_cart = context.launch_configurations['with_cart'].lower() == 'true'
+    cart_mode = Node(
+        package='my_bot', executable='CartModeNode.py', name='cart_mode',
+        output='screen', parameters=[{'use_sim_time': True, 'attached': with_cart}])
+    if with_cart:
+        return [cart_mode]
+    return [
+        cart_mode,
+        Node(
+            package='ros_gz_sim', executable='create', output='log',
+            arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
+                       '-Y', str(CART_POSE[2]), '-file',
+                       os.path.join(get_package_share_directory('my_bot'), 'models',
+                                    'rolcontainer', 'model.sdf')]),
+        Node(
+            package='ros_gz_bridge', executable='parameter_bridge', name='kar_bridge',
+            output='log', arguments=[
+                '/kar/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
+                '/kar/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
+                '/kar/state@std_msgs/msg/String[ignition.msgs.StringMsg',
+            ]),
+        Node(
+            package='my_bot', executable='SimCartCouplerNode.py', name='sim_cart_coupler',
+            output='screen', parameters=[{'use_sim_time': True}]),
+    ]
 
 
 def _include(package, launch_file, arguments):
@@ -64,6 +99,9 @@ def generate_launch_description():
             description='Wereld in my_bot/worlds, bv. hospital_aws.sdf (AWS-ziekenhuis) of hospital_aws_people.sdf (met lopende mensen)'),
         DeclareLaunchArgument(
             'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
+        DeclareLaunchArgument(
+            'with_cart', default_value='false',
+            description='true: robot start met de kar al gekoppeld (rijden met kar testen)'),
 
         # x/y/yaw (startpose) komen als globale launch-argumenten door naar launch_sim.
         _include('my_bot', 'launch_sim.launch.py', {'world': LaunchConfiguration('world')}),
@@ -106,25 +144,6 @@ def generate_launch_description():
                 package='my_bot', executable='WaypointTaskNode.py', name='waypoint_tasks',
                 output='screen', parameters=[{'use_sim_time': True}]),
             # Standaardmaten = de gesimuleerde kar en robot (drive_in_extra 0).
-            Node(
-                package='my_bot', executable='CartModeNode.py', name='cart_mode',
-                output='screen', parameters=[{'use_sim_time': True}]),
-            # De kar staat altijd op dezelfde plek (zelfde pose als dock_cart in routes.yaml).
-            Node(
-                package='ros_gz_sim', executable='create', output='log',
-                arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
-                           '-Y', str(CART_POSE[2]), '-file',
-                           os.path.join(my_bot, 'models', 'rolcontainer', 'model.sdf')]),
-            # Kar meenemen na dock_cart: cart/attached -> DetachableJoint van de robot.
-            Node(
-                package='ros_gz_bridge', executable='parameter_bridge', name='kar_bridge',
-                output='log', arguments=[
-                    '/kar/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
-                    '/kar/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
-                    '/kar/state@std_msgs/msg/String[ignition.msgs.StringMsg',
-                ]),
-            Node(
-                package='my_bot', executable='SimCartCouplerNode.py', name='sim_cart_coupler',
-                output='screen', parameters=[{'use_sim_time': True}]),
+            OpaqueFunction(function=_cart),
         ]),
     ])
