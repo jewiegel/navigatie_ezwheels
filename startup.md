@@ -157,7 +157,8 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 | Probleem | Oorzaak / oplossing |
 |---|---|
 | Log herhaalt `Timed out waiting for transform from base_link to odom` | Driver draait niet, of andere `CYCLONEDDS_URI`/`ROS_DOMAIN_ID` |
-| Costmap leeg, robot rijdt tegen dingen | Geen `/laser_1/scan_filtered` |
+| Costmap leeg, robot rijdt tegen dingen | Geen `/laser_1/scan_filtered`, of `cart_mode` draait niet (Nav2 leest `/laser_1/scan_nav`) |
+| Na docken: kar-wielen als obstakel, robot komt niet weg | `cart/attached` staat niet op `true`: `ros2 service call /cart/set_attached std_srvs/srv/SetBool "{data: true}"` |
 | Dubbele nodes / vreemde Nav2-fouten | EZ-Way automatic mode draait nog |
 | `missing required argument 'map'` of `'routes_file'` | Argument vergeten |
 | Scan valt naast de muren | Beginpositie opnieuw zetten |

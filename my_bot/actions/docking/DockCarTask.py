@@ -15,6 +15,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -71,6 +72,7 @@ class DockCarTask(WaypointTaskServerBase):
     Elke meting wordt bewaard in ~/.ros/dock_cart_<tijd>.json (punten, verwachting, uitkomst).
 
     Vanaf stap 2 tot het einde staat docking/active op True (signal_manager: alarmlichten).
+    Gelukt: cart/set_attached (CartModeNode) gaat op True, zodat Nav2 met de kar rekent.
     """
 
     def __init__(self, node, callback_group=None):
@@ -104,6 +106,8 @@ class DockCarTask(WaypointTaskServerBase):
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self._nav = ActionClient(node, NavigateToPose, 'navigate_to_pose',
                                  callback_group=callback_group)
+        self._set_attached = node.create_client(SetBool, 'cart/set_attached',
+                                                callback_group=callback_group)
         node.create_subscription(LaserScan, '/laser_1/scan_filtered', self._on_scan, 10,
                                  callback_group=callback_group)
         self._lock = threading.Lock()
@@ -179,6 +183,7 @@ class DockCarTask(WaypointTaskServerBase):
                        f'hoek={math.degrees(th):+.2f} graden (odometrie t.o.v. de laatste meting)')
             if math.hypot(x, y) > FINAL_TOL_XY or abs(th) > FINAL_TOL_TH:
                 raise _Abort('te onnauwkeurig ' + message)
+            self._attach_cart()
             self._log.info(message)
             return TaskResult(True, message)
         except _Abort as e:
@@ -213,6 +218,14 @@ class DockCarTask(WaypointTaskServerBase):
             raise
         if result.result().status != GoalStatus.STATUS_SUCCEEDED:
             raise _Abort(f'Nav2 kwam niet bij de kar (status {result.result().status})')
+
+    def _attach_cart(self):
+        """Nav2 rekent vanaf nu met de kar: grote voetafdruk, kar-wielen uit de scan."""
+        if not self._set_attached.wait_for_service(timeout_sec=2.0):
+            raise _Abort('gedockt, maar cart_mode niet bereikbaar: Nav2 rekent zonder kar')
+        response = self._wait(self._set_attached.call_async(SetBool.Request(data=True)), 5.0)
+        if not response.success:
+            raise _Abort(f'gedockt, maar cart_mode weigert: {response.message}')
 
     def _run(self, command):
         """command() geeft (v, w) of None (klaar); herhalen tot klaar."""

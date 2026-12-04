@@ -34,26 +34,29 @@ BLUE = '<material><ambient>0.05 0.2 0.75 1</ambient><diffuse>0.05 0.25 0.85 1</d
 PLASTIC = '<material><ambient>0.05 0.18 0.6 1</ambient><diffuse>0.08 0.25 0.75 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>'
 WHITE = '<material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>'
 GREY = '<material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material>'
+# Gazebo laat de zwenkwielen niet draaien: zonder wrijving glijdt de kar mee met de robot
+# (DetachableJoint, zie gazebo_control.xacro) in plaats van over de vloer te slepen.
+FRICTIONLESS = '<surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface>'
 SLOT = '<material><ambient>0.02 0.06 0.25 1</ambient><diffuse>0.02 0.08 0.3 1</diffuse></material>'
 out = []
 n = 0
 
 
-def visual(geom, pose, mat, collide=False):
+def visual(geom, pose, mat, collide=False, surface=''):
     global n
     n += 1
     out.append(f'      <visual name="v{n}"><pose>{pose}</pose><geometry>{geom}</geometry>{mat}</visual>')
     if collide:
-        out.append(f'      <collision name="c{n}"><pose>{pose}</pose><geometry>{geom}</geometry></collision>')
+        out.append(f'      <collision name="c{n}"><pose>{pose}</pose><geometry>{geom}</geometry>{surface}</collision>')
 
 
 def box(sx, sy, sz, x, y, z, mat, collide=False, yaw=0.0):
     visual(f'<box><size>{sx} {sy} {sz}</size></box>', f'{x} {y} {z} 0 0 {yaw}', mat, collide)
 
 
-def rod(r, length, x, y, z, axis, mat, collide=False, yaw=0.0):
+def rod(r, length, x, y, z, axis, mat, collide=False, yaw=0.0, surface=''):
     rpy = {'z': '0 0 0', 'x': '0 1.5708 0', 'y': f'1.5708 0 {yaw}'}[axis]
-    visual(f'<cylinder><radius>{r}</radius><length>{length}</length></cylinder>', f'{x} {y} {z} {rpy}', mat, collide)
+    visual(f'<cylinder><radius>{r}</radius><length>{length}</length></cylinder>', f'{x} {y} {z} {rpy}', mat, collide, surface)
 
 
 def gate(fixed, a0, a1, along, n_vertical, rows):
@@ -91,7 +94,7 @@ for (sx, sy), yaw_deg in zip(((1, 1), (1, -1), (-1, 1), (-1, -1)), CASTOR_YAW):
         """Punt u langs het wiel, v opzij (wiel-frame) naar kar-frame."""
         return wx + u * c - v * s, wy + u * s + v * c
 
-    rod(WHEEL_R, WHEEL_W, wx, wy, WHEEL_R, 'y', WHITE, True, a)
+    rod(WHEEL_R, WHEEL_W, wx, wy, WHEEL_R, 'y', WHITE, True, a, FRICTIONLESS)
     rod(0.04, WHEEL_W, wx, wy, WHEEL_R, 'y', GREY, False, a)               # naaf
     for side in (-1, 1):                                                    # beugel
         v = side * (WHEEL_W / 2 + BRACKET_GAP + BRACKET_T / 2)
@@ -121,11 +124,11 @@ sys.stdout.write(f'''<?xml version="1.0"?>
 <!-- Driezijdige rolcontainer naar de echte kar: 0.845 m breed (y), 0.70 m lang (x), wielen
      0.22 m met ijzeren beugel, draai-assen 0.62 x 0.70 m; bodem op poten met 0.33 m vrije
      hoogte, zodat de robot eronder past.
-     Open voorkant langs +x.
+     Open voorkant langs +x. Wielen zonder wrijving: de robot neemt de kar mee na dock_cart.
      Gegenereerd uit basisvormen; oorsprong midden op de vloer. -->
 <sdf version="1.9">
   <model name="rolcontainer">
-    <static>true</static>
+    <static>false</static>
     <link name="body">
       <inertial>
         <pose>0 0 0.6 0 0 0</pose>

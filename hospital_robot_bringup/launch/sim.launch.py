@@ -105,11 +105,26 @@ def generate_launch_description():
             Node(
                 package='my_bot', executable='WaypointTaskNode.py', name='waypoint_tasks',
                 output='screen', parameters=[{'use_sim_time': True}]),
+            # Standaardmaten = de gesimuleerde kar en robot (drive_in_extra 0).
+            Node(
+                package='my_bot', executable='CartModeNode.py', name='cart_mode',
+                output='screen', parameters=[{'use_sim_time': True}]),
             # De kar staat altijd op dezelfde plek (zelfde pose als dock_cart in routes.yaml).
             Node(
                 package='ros_gz_sim', executable='create', output='log',
                 arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
                            '-Y', str(CART_POSE[2]), '-file',
                            os.path.join(my_bot, 'models', 'rolcontainer', 'model.sdf')]),
+            # Kar meenemen na dock_cart: cart/attached -> DetachableJoint van de robot.
+            Node(
+                package='ros_gz_bridge', executable='parameter_bridge', name='kar_bridge',
+                output='log', arguments=[
+                    '/kar/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
+                    '/kar/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
+                    '/kar/state@std_msgs/msg/String[ignition.msgs.StringMsg',
+                ]),
+            Node(
+                package='my_bot', executable='SimCartCouplerNode.py', name='sim_cart_coupler',
+                output='screen', parameters=[{'use_sim_time': True}]),
         ]),
     ])

@@ -43,7 +43,7 @@ amcl:
     z_max: 0.05
     z_rand: 0.5
     z_short: 0.05
-    scan_topic: /laser_1/scan_filtered
+    scan_topic: /laser_1/scan_nav    # CartModeNode: zonder kar-wielen
 
 bt_navigator:
   ros__parameters:
@@ -168,8 +168,8 @@ controller_server:
       trans_stopped_velocity: 0.25
       short_circuit_trajectory_evaluation: True
       stateful: True
-      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
-      BaseObstacle.scale: 0.02
+      critics: ["RotateToGoal", "Oscillation", "ObstacleFootprint", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      ObstacleFootprint.scale: 0.02   # hele voetafdruk (met kar), niet alleen het midden
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -209,7 +209,7 @@ local_costmap:
         mark_threshold: 0
         observation_sources: scan
         scan:
-          topic: /laser_1/scan_filtered
+          topic: /laser_1/scan_nav
           max_obstacle_height: 2.0
           clearing: True
           marking: True
@@ -240,7 +240,7 @@ global_costmap:
         enabled: True
         observation_sources: scan
         scan:
-          topic: /laser_1/scan_filtered
+          topic: /laser_1/scan_nav
           max_obstacle_height: 2.0
           clearing: True
           marking: True
