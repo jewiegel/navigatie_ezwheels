@@ -17,7 +17,7 @@ Frontier-exploratie op de echte robot: slam_toolbox (mapping), Nav2 en frontier_
 
 Zelfde instellingen als explore.launch.py (sim), maar zonder Gazebo/RViz, met echte tijd
 en nav2_params_robot.yaml. Verwacht van het platform: /laser_1/scan_filtered, /odom en
-TF odom -> base_link -> laser_1. Geen AMCL: slam_toolbox levert map -> odom.
+TF odom -> base_footprint -> base_link -> laser_1. Geen AMCL: slam_toolbox levert map -> odom.
 Start exploratie met: ros2 run frontier_exploration_ros2 frontier_exploration_ctl start
 Kaart opslaan: ros2 run nav2_map_server map_saver_cli -f <pad>/<naam>
 """
@@ -32,7 +32,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# Het platform publiceert geen base_footprint (sim wel); base_link ligt er recht boven.
+# Zelfde frame als nav2_params_robot.yaml (footprint is in base_link); sim gebruikt base_footprint.
 ROBOT_FRAME = 'base_link'
 
 
