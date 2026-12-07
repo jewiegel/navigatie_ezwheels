@@ -29,7 +29,7 @@ from launch.actions import (
     DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 # Gazebo needs a few seconds before /clock, the lidar and /tf exist; earlier gives TF errors.
@@ -47,7 +47,10 @@ def _cart(context):
     with_cart = context.launch_configurations['with_cart'].lower() == 'true'
     cart_mode = Node(
         package='my_bot', executable='CartModeNode.py', name='cart_mode',
-        output='screen', parameters=[{'use_sim_time': True, 'attached': with_cart}])
+        output='screen', parameters=[{
+            'use_sim_time': True, 'attached': with_cart,
+            'robot_radius': 0.35,   # zelfde als robot_radius in nav2_params.yaml
+        }])
     if with_cart:
         return [cart_mode]
     return [
@@ -81,9 +84,12 @@ def _include(package, launch_file, arguments):
 def generate_launch_description():
     my_bot = get_package_share_directory('my_bot')
     return LaunchDescription([
+        # Kaart volgt de wereld (zoals de startpose in launch_sim); overschrijfbaar met map:=.
         DeclareLaunchArgument(
-            'map', default_value='/ros2_ws/maps/ziekenhuis.yaml',
-            description='Map for AMCL'),
+            'map', default_value=PythonExpression([
+                "'/ros2_ws/maps/hospital_aws.yaml' if '", LaunchConfiguration('world'),
+                "'.startswith('hospital_aws') else '/ros2_ws/maps/ziekenhuis.yaml'"]),
+            description='Map for AMCL (standaard passend bij world)'),
         DeclareLaunchArgument(
             'timing_file',
             default_value=os.path.join(

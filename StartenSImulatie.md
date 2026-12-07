@@ -60,6 +60,17 @@ ziekenhuisbomen en de eigen nodes. Klaar als de log
 `lifecycle_manager_navigation: Managed nodes are active` toont (± 15 s). De robot
 staat op (0, 0); dat is ook de beginpositie van AMCL.
 
+Wisselen van wereld gaat met één argument; kaart en startpose volgen vanzelf:
+
+| Wereld | Commando | Kaart (AMCL) | Start |
+|---|---|---|---|
+| Kale ziekenhuiswereld (standaard) | `ros2 launch hospital_robot_bringup sim.launch.py` | `maps/ziekenhuis.yaml` | (0, 0) |
+| Groot AWS-ziekenhuis | `... sim.launch.py world:=hospital_aws.sdf` | `maps/hospital_aws.yaml` | (−0.01, 12.47) |
+| AWS met lopende mensen | `... sim.launch.py world:=hospital_aws_people.sdf` | `maps/hospital_aws.yaml` | (−0.01, 12.47) |
+
+Een andere kaart: `map:=/ros2_ws/maps/<naam>.yaml`. De routes (`config/routes.yaml`)
+horen bij de kale wereld; in het AWS-ziekenhuis kloppen die coördinaten niet.
+
 | Argument | Standaard |
 |---|---|
 | `map` | `/ros2_ws/maps/ziekenhuis.yaml` |
@@ -284,22 +295,38 @@ en `my_bot` bouwen.
 
 ## 7. Kaart maken met SLAM
 
-Alleen voor een nieuwe kaart. Zet `mode: mapping` in
-`config/mapper_params_online_async.yaml` en bouw opnieuw. Dan:
+Alleen voor een nieuwe kaart. Sluit eerst de Xbox-controller aan (de container ziet een
+later aangesloten controller niet). Dan, in een shell via `~/ros2_docker/start.sh`:
 
 ```bash
-ros2 launch my_bot launch_sim.launch.py                                   # Gazebo + robot
-ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true \
-  slam_params_file:=/ros2_ws/install/my_bot/share/my_bot/config/mapper_params_online_async.yaml
-rviz2 -d /ros2_ws/install/my_bot/share/my_bot/config/setup.rviz
+ros2 launch hospital_robot_bringup mapping.launch.py world:=hospital_aws.sdf yaw:=0.0
 ```
 
-Rij rustig (± 0,2–0,3 m/s) door alle gangen en eindig bij het startpunt. Opslaan
-terwijl SLAM nog draait, daarna `mode` weer op `localization`:
+Start Gazebo, slam_toolbox (mapping-modus), de controller en RViz; geen Nav2.
+`yaw:=0.0`: dan lopen de assen van de kaart gelijk met de wereld (zie opslaan).
+
+- **Rijden:** **X** ingedrukt houden, **linker stick** sturen; loslaten = stoppen.
+  Rustig (stick half, ± 0,2–0,3 m/s), RB (turbo) niet gebruiken.
+- Rij alle gangen en kamers in en eindig bij het startpunt (lus sluiten).
+- In RViz groeit de kaart (display **Kaart**, topic `/map`).
+- Controller doet niets? `ros2 topic hz /joy` moet ± 16 Hz geven; zo niet: controller
+  aansluiten en de launch opnieuw starten.
+
+Opslaan terwijl SLAM nog draait:
 
 ```bash
-ros2 run nav2_map_server map_saver_cli -f /ros2_ws/maps/ziekenhuis --ros-args -p use_sim_time:=true
+ros2 run nav2_map_server map_saver_cli -f /ros2_ws/maps/hospital_aws --ros-args -p use_sim_time:=true
 ```
+
+De kaart begint op de startpose van de robot. Tel in de `.yaml` de start-x en -y op bij
+`origin`, dan valt de kaart op de Gazebo-wereld (zoals `ziekenhuis`). Startpose per
+wereld: `HOSPITAL_START_POSE` in `launch/launch_sim.launch.py` (AWS: x −0.01, y 12.47);
+`ziekenhuis_merged`: 0, 0, dus niets aanpassen.
+
+**AWS-ziekenhuis** (`hospital_aws.sdf`) heeft de modellen van Amazon nodig, buiten git:
+`git clone -b ros2 https://github.com/aws-robotics/aws-robomaker-hospital-world
+/ros2_ws/src/aws-robomaker-hospital-world`, en de map `/ros2_ws/fuel_cache` moet
+bestaan (`mkdir -p`), anders blijft Gazebo hangen.
 
 ## 8. Behavior tree aanpassen
 

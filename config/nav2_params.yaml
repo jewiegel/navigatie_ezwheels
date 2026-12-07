@@ -7,10 +7,11 @@ amcl:
     alpha4: 0.1
     alpha5: 0.1
     set_initial_pose: true
-    initial_pose_x: 0.0
-    initial_pose_y: 0.0
-    initial_pose_z: 0.0
-    initial_pose_yaw: 0.0
+    initial_pose:            # genest: AMCL (Iron) negeert initial_pose_x e.d. stil
+      x: -0.114
+      y: 12.714
+      z: -1.572
+      yaw: -1.55
     base_frame_id: "base_footprint"
     beam_skip_distance: 0.5
     beam_skip_error_threshold: 0.9
@@ -206,7 +207,7 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.22
+      robot_radius: 0.35   # sim-robot: kast 0.5 x 0.4, lidar tot x 0.35 (description/)
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -245,7 +246,7 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: True
-      robot_radius: 0.22
+      robot_radius: 0.35   # sim-robot: kast 0.5 x 0.4, lidar tot x 0.35 (description/)
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
