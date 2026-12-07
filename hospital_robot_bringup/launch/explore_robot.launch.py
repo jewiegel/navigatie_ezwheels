@@ -1,0 +1,66 @@
+# Copyright 2026 Improvia
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""
+Frontier-exploratie op de echte robot: slam_toolbox (mapping), Nav2 en frontier_explorer.
+
+Zelfde instellingen als explore.launch.py (sim), maar zonder Gazebo/RViz, met echte tijd
+en nav2_params_robot.yaml. Verwacht van het platform: /laser_1/scan_filtered, /odom en
+TF odom -> base_link -> laser_1. Geen AMCL: slam_toolbox levert map -> odom.
+Start exploratie met: ros2 run frontier_exploration_ros2 frontier_exploration_ctl start
+Kaart opslaan: ros2 run nav2_map_server map_saver_cli -f <pad>/<naam>
+"""
+
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+# Het platform publiceert geen base_footprint (sim wel); base_link ligt er recht boven.
+ROBOT_FRAME = 'base_link'
+
+
+def generate_launch_description():
+    my_bot = get_package_share_directory('my_bot')
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
+
+        Node(
+            package='slam_toolbox', executable='async_slam_toolbox_node', name='slam_toolbox',
+            output='screen',
+            parameters=[os.path.join(my_bot, 'config', 'mapper_params_explore.yaml'),
+                        {'use_sim_time': False, 'base_frame': ROBOT_FRAME}]),
+        # Standaard Nav2-BT (met spin/backup en abort), net als in de sim-exploratie.
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(my_bot, 'launch', 'navigation_launch.py')),
+            launch_arguments={
+                'params_file': os.path.join(my_bot, 'config', 'nav2_params_robot.yaml'),
+                'use_sim_time': 'false',
+            }.items()),
+        Node(
+            package='frontier_exploration_ros2', executable='frontier_explorer',
+            name='frontier_explorer', output='screen',
+            parameters=[os.path.join(my_bot, 'config', 'frontier_explorer_params.yaml'),
+                        {'use_sim_time': False, 'robot_base_frame': ROBOT_FRAME}]),
+        Node(
+            package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
+            output='log', parameters=[{'port': 8765}],
+            condition=IfCondition(LaunchConfiguration('foxglove'))),
+    ])

@@ -163,7 +163,7 @@ controller_server:
       sim_time: 1.7
       linear_granularity: 0.05
       angular_granularity: 0.025
-      transform_tolerance: 0.2
+      transform_tolerance: 1.0
       xy_goal_tolerance: 0.25
       trans_stopped_velocity: 0.25
       short_circuit_trajectory_evaluation: True
@@ -187,6 +187,7 @@ local_costmap:
       publish_frequency: 2.0
       global_frame: odom
       robot_base_frame: base_link
+      transform_tolerance: 1.0
       use_sim_time: False
       rolling_window: true
       width: 3
@@ -231,6 +232,7 @@ global_costmap:
       publish_frequency: 1.0
       global_frame: map
       robot_base_frame: base_link
+      transform_tolerance: 1.0
       use_sim_time: False
       # Exacte omtrek uit description/*.xacro (romp, wielen, lidar), in base_link.
       footprint: "[[0.22, 0.0], [0.205, 0.035], [0.17, 0.05], [0.12, 0.05], [0.12, 0.2], [0.1, 0.2], [0.1, 0.245], [-0.1, 0.245], [-0.1, 0.2], [-0.38, 0.2], [-0.38, -0.2], [-0.1, -0.2], [-0.1, -0.245], [0.1, -0.245], [0.1, -0.2], [0.12, -0.2], [0.12, -0.05], [0.17, -0.05], [0.205, -0.035]]"
