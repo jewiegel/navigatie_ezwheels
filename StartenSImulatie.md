@@ -145,7 +145,7 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     - {type: wait, params: {seconds: 3}}
     - {type: spin, params: {angle: 6.283}, max_retries: 0}
   ```
-  Beschikbaar: `wait` en `spin` (Nav2 behavior_server) en `dock_cart` (zie hieronder).
+  Beschikbaar: `wait` en `spin` (Nav2 behavior_server), `dock_cart` en `pass_door` (zie hieronder).
   Nieuwe actie: een klasse op `WaypointTaskServerBase` in `my_bot/actions/`, toevoegen
   aan `tasks` in `my_bot/nodes/WaypointTaskNode.py` en de naam aan de lijst in
   `register_tasks()` in `my_bot/nodes/MissionManagerNode.py`. De route gaat in stukken
@@ -184,6 +184,19 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
+- **`pass_door`** rijdt recht door het midden van een smalle deur (met kar: 1,1 m breed,
+  AMCL en Nav2 zijn dan te grof). `params: {x, y, yaw, through}`: midden van de opening in
+  `map`, `yaw` de rijrichting erdoor, `through` hoe ver base_link voorbij het deurmidden
+  stopt (standaard 1,0 m). Nav2 brengt de robot 1,6 m voor de deur; daar meet hij stilstaand
+  beide posten in de scan (`DoorGap.py`): midden, breedte en de richting van de muur ernaast.
+  Dan 1,1 m voor de deur op de as, opnieuw meten en rechtdoor op odometrie. Te smal
+  (voetafdruk + 3 cm per kant, `pass_door.half_width`) of iets in de doorgang: hij breekt af.
+  Zet het waypoint met deze actie voor de deur; het volgende waypoint erachter.
+  ```bash
+  ros2 action send_goal /pass_door my_bot_interfaces/action/WaypointTask \
+    '{params_json: "{\"x\": -6.5, \"y\": -9.07, \"yaw\": 3.14}"}' --feedback
+  ```
+  - Tijdens het rechtdoor rijden kijkt hij niet opnieuw naar obstakels (net als `dock_cart`).
 - Waypoints minstens ~0,6 m van muren; anders blijft de robot op "geblokkeerd" staan.
 - **Laat de pijl naar het volgende waypoint wijzen.** Anders draait de robot op het
   waypoint eerst om zijn as, en knippert hij even naar die kant.
@@ -206,7 +219,7 @@ Alle nodes starten mee met `sim.launch.py`, behalve de hmi_bridge (alleen `robot
 | `mission_manager` | route naar Nav2, waypoint-acties, missietoestand | `start_route`, `cancel_mission`, `mission_status` |
 | `turn_detector` | komende bocht en draaien | `turn`, `turn_markers` (RViz/Foxglove) |
 | `signal_manager` | knipperlichten en buzzer | `indicators`, `buzzer_pattern` |
-| `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`) | `dock_cart`, `cmd_vel` |
+| `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`, `pass_door`) | `dock_cart`, `pass_door`, `cmd_vel` |
 | `hmi_bridge` | MQTT naar de HMI | zie hieronder |
 
 **turn_detector:** kijkt `lookahead_m` (3 m) vooruit in `/plan`; een

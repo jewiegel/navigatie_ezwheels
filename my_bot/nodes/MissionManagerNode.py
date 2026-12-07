@@ -12,7 +12,7 @@ Interface:
   client   get_route       (my_bot_interfaces/srv/GetRoute)    route_manager
   action   navigate_through_poses (nav2_msgs)
   action   waypoint-acties uit de TaskRegistry (zie register_tasks): wait en spin van Nav2,
-           dock_cart van de WaypointTaskNode
+           dock_cart en pass_door van de WaypointTaskNode
 """
 import json
 import math
@@ -56,7 +56,7 @@ def register_tasks(registry: TaskRegistry) -> None:
     registry.register('spin', Spin, 'spin', lambda p: Spin.Goal(
         target_yaw=float(p.get('angle', 2 * math.pi)), time_allowance=_duration(30.0)))
     # Eigen acties (WaypointTaskNode): params gaan ongewijzigd mee als JSON.
-    for name in ('dock_cart',):
+    for name in ('dock_cart', 'pass_door'):
         registry.register(name, WaypointTask, name,
                           lambda p: WaypointTask.Goal(params_json=json.dumps(p)))
 

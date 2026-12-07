@@ -19,15 +19,29 @@
     <RetryUntilSuccessful num_attempts="-1" name="KeepNavigating">
       <Fallback name="GoalOrBlockade">
         <PipelineSequence name="NavigateWithReplanning">
+          <!-- Zonder kar GridBased (NavFn) + FollowPath (DWB); met kar CartPlanner (Smac) + CartFollowPath (MPPI, ook achteruit) + ruimere doelmarge: cart_mode kiest. -->
+          <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+          <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+          <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="goal_checker_selector"/>
           <RateController hz="1.0">
-            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
+            <!-- Kar-planner (alleen vooruit, r 1 m) vindt vlak bij het doel geen pad meer: dan NavFn. -->
+            <Fallback>
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
+            </Fallback>
           </RateController>
-          <FollowPath path="{path}" controller_id="FollowPath" error_code_id="{follow_path_error_code}"/>
+          <FollowPath path="{path}" controller_id="{selected_controller}" goal_checker_id="{selected_goal_checker}" error_code_id="{follow_path_error_code}"/>
         </PipelineSequence>
         <!-- Always fails after the blockade is lifted, so KeepNavigating resumes driving. -->
         <ForceFailure>
           <Sequence name="BlockadeProcedure">
             <PublishBlocked blocked="true"/>
+            <!-- Alleen met kar: eerst wat ruimte maken, de kar staat vaak klem met een hoek tegen een muur. -->
+            <ForceSuccess>
+              <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="SUCCESS">
+                <BackUp backup_dist="0.3" backup_speed="0.05" time_allowance="30.0"/>
+              </BlackboardCheckString>
+            </ForceSuccess>
             <RetryUntilSuccessful num_attempts="-1" name="WaitUntilClear">
               <Sequence>
                 <!-- Keep obstacles near the robot: the lidar has a blind spot behind it, so a
@@ -35,7 +49,7 @@
                 <ClearCostmapExceptRegion name="ClearLocal" service_name="local_costmap/clear_except_local_costmap" reset_distance="3.0"/>
                 <ClearCostmapExceptRegion name="ClearGlobal" service_name="global_costmap/clear_except_global_costmap" reset_distance="3.0"/>
                 <Wait wait_duration="${blockade_wait_s}"/>
-                <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
+                <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
               </Sequence>
             </RetryUntilSuccessful>
             <PublishBlocked blocked="false"/>

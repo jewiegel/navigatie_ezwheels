@@ -133,8 +133,8 @@ controller_server:
     min_theta_velocity_threshold: 0.001
     failure_tolerance: 0.3
     progress_checker_plugin: "progress_checker"
-    goal_checker_plugins: ["general_goal_checker"] # "precise_goal_checker"
-    controller_plugins: ["FollowPath"]
+    goal_checker_plugins: ["general_goal_checker", "cart_goal_checker"] # "precise_goal_checker"
+    controller_plugins: ["FollowPath", "CartFollowPath"]
 
     # Progress checker parameters
     progress_checker:
@@ -151,6 +151,11 @@ controller_server:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.25
+      yaw_goal_tolerance: 0.25
+    cart_goal_checker:             # met kar (cart_mode kiest via goal_checker_selector)
+      stateful: True
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.35
       yaw_goal_tolerance: 0.25
     # DWB parameters
     FollowPath:
@@ -194,6 +199,46 @@ controller_server:
       RotateToGoal.scale: 32.0
       RotateToGoal.slowing_factor: 5.0
       RotateToGoal.lookahead_time: -1.0
+    CartFollowPath:                # met kar (cart_mode kiest via controller_selector): MPPI kiest zelf een vrije
+      # baan (hele voetafdruk) en volgt ook achteruit-stukken van CartPlanner; RPP stopte alleen.
+      plugin: "nav2_mppi_controller::MPPIController"
+      motion_model: "DiffDrive"
+      time_steps: 56
+      model_dt: 0.05
+      batch_size: 2000
+      iteration_count: 1
+      vx_std: 0.2
+      vy_std: 0.0
+      wz_std: 0.4
+      vx_max: 0.3
+      vx_min: -0.2                   # achteruit langzamer: achter de kar ziet de lidar weinig
+      vy_max: 0.0
+      wz_max: 1.0
+      temperature: 0.3
+      gamma: 0.015
+      prune_distance: 1.7
+      transform_tolerance: 0.2
+      reset_period: 1.0
+      regenerate_noises: false
+      visualize: false
+      # Laatste meter (threshold_to_consider 1.0): rechtstreeks naar het doel, niet het pad met
+      # zijn korte vooruit-achteruit-stukjes volgen (draaien op de plek mag daar).
+      critics: ["ConstraintCritic", "CostCritic", "GoalCritic", "GoalAngleCritic", "PathAlignCritic",
+                "PathFollowCritic", "PathAngleCritic", "PreferForwardCritic"]
+      ConstraintCritic: {enabled: true, cost_power: 1, cost_weight: 4.0}
+      GoalCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, threshold_to_consider: 1.4}
+      GoalAngleCritic: {enabled: true, cost_power: 1, cost_weight: 3.0, threshold_to_consider: 1.0}
+      PreferForwardCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, threshold_to_consider: 1.0}
+      CostCritic: {enabled: true, cost_power: 1, cost_weight: 3.81, critical_cost: 300.0,
+                   consider_footprint: true, collision_cost: 1000000.0, near_goal_distance: 1.0,
+                   trajectory_point_step: 2}
+      PathAlignCritic: {enabled: true, cost_power: 1, cost_weight: 14.0, max_path_occupancy_ratio: 0.05,
+                        trajectory_point_step: 4, threshold_to_consider: 1.0, offset_from_furthest: 20,
+                        use_path_orientations: true}
+      PathFollowCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, offset_from_furthest: 5,
+                         threshold_to_consider: 1.4}
+      PathAngleCritic: {enabled: true, cost_power: 1, cost_weight: 2.0, offset_from_furthest: 4,
+                        threshold_to_consider: 1.0, max_angle_to_furthest: 1.0, mode: 2}
 
 local_costmap:
   local_costmap:
@@ -207,7 +252,9 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.35   # sim-robot: kast 0.5 x 0.4, lidar tot x 0.35 (description/)
+      # 16-hoek om straal 0.35 (= cart_mode zonder kar), geen robot_radius: met robot_radius toetsen
+      # Smac en RPP alleen het middelpunt, ook als cart_mode de karvoetafdruk publiceert.
+      footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -246,7 +293,9 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: True
-      robot_radius: 0.35   # sim-robot: kast 0.5 x 0.4, lidar tot x 0.35 (description/)
+      # 16-hoek om straal 0.35 (= cart_mode zonder kar), geen robot_radius: met robot_radius toetsen
+      # Smac en RPP alleen het middelpunt, ook als cart_mode de karvoetafdruk publiceert.
+      footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -292,12 +341,28 @@ planner_server:
   ros__parameters:
     expected_planner_frequency: 20.0
     use_sim_time: True
-    planner_plugins: ["GridBased"]
-    GridBased:
+    planner_plugins: ["GridBased", "CartPlanner"]
+    GridBased:                     # zonder kar
       plugin: "nav2_navfn_planner/NavfnPlanner"
       tolerance: 0.5
       use_astar: false
       allow_unknown: true
+    CartPlanner:                   # met kar (cart_mode kiest via planner_selector): toetst de hele voetafdruk
+      plugin: "nav2_smac_planner/SmacPlannerHybrid"
+      motion_model_for_search: "REEDS_SHEPP"   # ook achteruit (CartFollowPath), om uit doodlopende ruimtes te keren
+      reverse_penalty: 3.0               # liever vooruit: achter de kar ziet de lidar weinig
+      minimum_turning_radius: 1.0        # ruime bochten met kar; U-bocht vraagt ~2 m + karbreedte
+      angle_quantization_bins: 72
+      tolerance: 0.5
+      allow_unknown: true
+      downsample_costmap: false
+      max_planning_time: 2.0
+      max_iterations: 1000000
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 3.0
+      cost_travel_multiplier: 2.0
+      cache_obstacle_heuristic: false
+      smooth_path: true
 
 smoother_server:
   ros__parameters:

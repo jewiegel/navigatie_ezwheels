@@ -12,6 +12,8 @@ Interface:
           client cart/set_attached (std_srvs/SetBool, CartModeNode): True na gelukt docken
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
+  action  pass_door  (my_bot_interfaces/action/WaypointTask)  recht door het midden van een deur
+          gebruikt: navigate_to_pose (Nav2), /laser_1/scan_nav (posten meten), tf, pub cmd_vel
 
 Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   cart_length, cart_width  buitenmaat van de kar (ROI)                       (0.70, 0.845)
@@ -21,6 +23,9 @@ Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   axle_x              wielas van de robot t.o.v. base_link (draaipunt)        (0.13)
   drive_in_extra      zoveel rijdt base_link voorbij het kar-midden door       (0.0)
   robot_half_width    halve breedte van de robot (rijbaan: minstens 2x dit vrij) (0.245)
+
+Parameters pass_door.*:
+  half_width          halve breedte van de voetafdruk met kar (deur: 2x dit + speling) (0.5525)
 """
 import json
 
@@ -31,6 +36,7 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 
 from actions.docking.DockCarTask import DockCarTask
+from actions.door.PassDoorTask import PassDoorTask
 from my_bot_interfaces.action import WaypointTask
 
 
@@ -40,7 +46,7 @@ class WaypointTaskNode(Node):
         super().__init__('waypoint_tasks')
         # Reentrant: een actie wacht op scans, tf en Nav2 terwijl hij zelf nog loopt.
         cb = ReentrantCallbackGroup()
-        tasks = [DockCarTask(self, cb)]
+        tasks = [DockCarTask(self, cb), PassDoorTask(self, cb)]
         self._servers = [
             ActionServer(self, WaypointTask, task.task_name,
                          execute_callback=lambda handle, task=task: self._execute(task, handle),

@@ -49,7 +49,8 @@ def _cart(context):
         package='my_bot', executable='CartModeNode.py', name='cart_mode',
         output='screen', parameters=[{
             'use_sim_time': True, 'attached': with_cart,
-            'robot_radius': 0.35,   # zelfde als robot_radius in nav2_params.yaml
+            'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
+            'inflation': [0.55, 3.0],   # global_costmap inflation_layer in nav2_params.yaml
         }])
     if with_cart:
         return [cart_mode]

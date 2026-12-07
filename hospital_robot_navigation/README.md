@@ -24,6 +24,15 @@
   het doel (een nieuw doel tijdens het rijden wordt zo binnen een seconde
   overgenomen) en volg tot het bereikt is; bij een blokkade dezelfde procedure.
   Gebruikt door RViz **2D Goal Pose** en de waypoint_follower.
+- **Rijden met kar** (beide bomen): `PlannerSelector` leest `planner_selector`, waarop
+  `cart_mode` `GridBased` (NavFn, zonder kar) of `CartPlanner` (Smac Hybrid-A*, toetst de
+  hele voetafdruk van robot + kar, mag ook achteruit) zet; `ControllerSelector` leest zo
+  `controller_selector` (`FollowPath` = DWB, of `CartFollowPath` = MPPI, ook achteruit) en
+  `GoalCheckerSelector` `goal_checker_selector` (met kar `cart_goal_checker`, 0,35 m). Vindt `CartPlanner` geen pad (vlak bij het doel), dan plant
+  `GridBased`. Alleen met `CartPlanner` rijdt de blokkadeprocedure
+  eerst 0,3 m achteruit (`BlackboardCheckString` → `BackUp`, 30 s, mislukken mag), zodat een kar
+  die met een hoek tegen een muur klem staat weer ruimte krijgt. Zonder kar is het gedrag
+  ongewijzigd.
 - `check_bt_xml` — commandoregelprogramma (geen ROS-node) dat een BT-XML controleert
   tegen de nodetypes van opgegeven plugin-bibliotheken (`BT::VerifyXML`) en het
   nodemodel (poorten per type) op stdout zet. Zonder draaiende Nav2 te gebruiken.
