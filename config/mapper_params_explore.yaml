@@ -30,6 +30,8 @@ slam_toolbox:
     minimum_time_interval: 0.5
     transform_timeout: 0.5
     tf_buffer_duration: 30.
+    # Default 1: elke scan die even op odom-TF wacht laat de volgende vallen ("queue is full").
+    scan_queue_size: 10
     stack_size_to_use: 40000000 #// program needs a larger stack size to serialize large maps
     enable_interactive_mode: true
 
