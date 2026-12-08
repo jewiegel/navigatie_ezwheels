@@ -1,0 +1,326 @@
+{
+  "configById": {
+    "Tab!main": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Rijden",
+          "layout": {
+            "direction": "row",
+            "splitPercentage": 72,
+            "first": "3D!rijden",
+            "second": {
+              "direction": "column",
+              "splitPercentage": 40,
+              "first": {
+                "direction": "column",
+                "splitPercentage": 50,
+                "first": {
+                  "direction": "row",
+                  "first": "Indicator!blocked",
+                  "second": "Indicator!mqtt"
+                },
+                "second": {
+                  "direction": "row",
+                  "first": "Indicator!attached_r",
+                  "second": "RawMessages!indicators"
+                }
+              },
+              "second": {
+                "direction": "column",
+                "splitPercentage": 35,
+                "first": "RawMessages!mission",
+                "second": {
+                  "direction": "column",
+                  "first": "CallService!start_route",
+                  "second": "CallService!cancel"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "Routes",
+          "layout": {
+            "direction": "row",
+            "splitPercentage": 72,
+            "first": "3D!routes",
+            "second": {
+              "direction": "column",
+              "first": {
+                "direction": "column",
+                "first": "CallService!save",
+                "second": "CallService!get_route"
+              },
+              "second": {
+                "direction": "column",
+                "first": "CallService!undo",
+                "second": "CallService!clear"
+              }
+            }
+          }
+        },
+        {
+          "title": "Kar",
+          "layout": {
+            "direction": "row",
+            "splitPercentage": 65,
+            "first": "3D!kar",
+            "second": {
+              "direction": "column",
+              "splitPercentage": 30,
+              "first": {
+                "direction": "row",
+                "first": "Indicator!attached",
+                "second": "Indicator!docking"
+              },
+              "second": {
+                "direction": "column",
+                "splitPercentage": 55,
+                "first": {
+                  "direction": "column",
+                  "first": {
+                    "direction": "row",
+                    "first": "RawMessages!planner",
+                    "second": "RawMessages!controller"
+                  },
+                  "second": "RawMessages!collision"
+                },
+                "second": {
+                  "direction": "column",
+                  "first": "CallService!attach_false",
+                  "second": "CallService!attach_true"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "Log",
+          "layout": "RosOut!log"
+        }
+      ]
+    },
+
+    "3D!rijden": {
+      "cameraState": {
+        "perspective": false, "distance": 25, "phi": 0, "thetaOffset": 0,
+        "targetOffset": [0, 0, 0], "target": [0, 0, 0], "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45, "near": 0.5, "far": 5000
+      },
+      "followMode": "follow-none",
+      "followTf": "map",
+      "scene": {},
+      "transforms": {},
+      "layers": {
+        "grid": { "visible": false, "layerId": "foxglove.Grid" }
+      },
+      "topics": {
+        "/map": { "visible": true, "colorMode": "map" },
+        "/global_costmap/costmap": { "visible": true, "colorMode": "costmap", "alpha": 0.4 },
+        "/local_costmap/costmap": { "visible": true, "colorMode": "costmap", "alpha": 0.5 },
+        "/laser_1/scan_filtered": { "visible": true, "colorMode": "flat", "flatColor": "#ff3b30ff", "pointSize": 3 },
+        "/plan": { "visible": true, "lineWidth": 0.05, "gradient": ["#00c8ffff", "#00c8ffff"] },
+        "/route_preview": { "visible": true, "type": "arrow", "gradient": ["#ffcc00ff", "#ffcc00ff"] },
+        "/turn_markers": { "visible": true },
+        "/local_costmap/published_footprint": { "visible": true, "color": "#ff00ffff" }
+      },
+      "publish": {
+        "type": "pose",
+        "poseTopic": "/goal_pose",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {}
+    },
+
+    "3D!routes": {
+      "cameraState": {
+        "perspective": false, "distance": 25, "phi": 0, "thetaOffset": 0,
+        "targetOffset": [0, 0, 0], "target": [0, 0, 0], "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45, "near": 0.5, "far": 5000
+      },
+      "followMode": "follow-none",
+      "followTf": "map",
+      "scene": {},
+      "transforms": {},
+      "layers": {
+        "grid": { "visible": false, "layerId": "foxglove.Grid" }
+      },
+      "topics": {
+        "/map": { "visible": true, "colorMode": "map" },
+        "/global_costmap/costmap": { "visible": true, "colorMode": "costmap", "alpha": 0.3 },
+        "/laser_1/scan_filtered": { "visible": true, "colorMode": "flat", "flatColor": "#ff3b30ff", "pointSize": 3 },
+        "/route_draft/poses": { "visible": true, "type": "arrow", "gradient": ["#34c759ff", "#34c759ff"] },
+        "/route_preview": { "visible": true, "type": "arrow", "gradient": ["#ffcc00ff", "#ffcc00ff"] }
+      },
+      "publish": {
+        "type": "pose",
+        "poseTopic": "/route_draft/add_pose",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {}
+    },
+
+    "3D!kar": {
+      "cameraState": {
+        "perspective": false, "distance": 6, "phi": 0, "thetaOffset": 0,
+        "targetOffset": [0, 0, 0], "target": [0, 0, 0], "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45, "near": 0.1, "far": 5000
+      },
+      "followMode": "follow-position",
+      "followTf": "base_link",
+      "scene": {},
+      "transforms": {},
+      "layers": {
+        "grid": { "visible": true, "layerId": "foxglove.Grid", "size": 10, "divisions": 20 }
+      },
+      "topics": {
+        "/map": { "visible": true, "colorMode": "map", "alpha": 0.6 },
+        "/local_costmap/costmap": { "visible": true, "colorMode": "costmap", "alpha": 0.5 },
+        "/laser_1/scan_filtered": { "visible": true, "colorMode": "flat", "flatColor": "#ff3b30ff", "pointSize": 4 },
+        "/laser_1/scan_nav": { "visible": true, "colorMode": "flat", "flatColor": "#34c759ff", "pointSize": 6 },
+        "/local_costmap/published_footprint": { "visible": true, "color": "#ff00ffff" },
+        "/dock_cart/markers": { "visible": true },
+        "/plan": { "visible": true, "lineWidth": 0.04, "gradient": ["#00c8ffff", "#00c8ffff"] }
+      },
+      "publish": {
+        "type": "pose_estimate",
+        "poseTopic": "/goal_pose",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {}
+    },
+
+    "Indicator!blocked": {
+      "path": "/navigation/blocked.data",
+      "style": "background",
+      "fallbackColor": "#34c759",
+      "fallbackLabel": "Vrij",
+      "rules": [{ "operator": "=", "rawValue": "true", "color": "#ff3b30", "label": "GEBLOKKEERD" }]
+    },
+    "Indicator!mqtt": {
+      "path": "/hmi/mqtt_connected.data",
+      "style": "background",
+      "fallbackColor": "#ff3b30",
+      "fallbackLabel": "HMI los",
+      "rules": [{ "operator": "=", "rawValue": "true", "color": "#34c759", "label": "HMI verbonden" }]
+    },
+    "Indicator!attached_r": {
+      "path": "/cart/attached.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Geen kar",
+      "rules": [{ "operator": "=", "rawValue": "true", "color": "#ff9500", "label": "Met kar" }]
+    },
+    "Indicator!attached": {
+      "path": "/cart/attached.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Geen kar",
+      "rules": [{ "operator": "=", "rawValue": "true", "color": "#ff9500", "label": "Kar gekoppeld" }]
+    },
+    "Indicator!docking": {
+      "path": "/docking/active.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Niet aan het docken",
+      "rules": [{ "operator": "=", "rawValue": "true", "color": "#ffcc00", "label": "Docken bezig" }]
+    },
+
+    "RawMessages!mission": {
+      "topicPath": "/mission_status", "diffEnabled": false, "diffMethod": "custom",
+      "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
+    },
+    "RawMessages!indicators": {
+      "topicPath": "/indicators", "diffEnabled": false, "diffMethod": "custom",
+      "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
+    },
+    "RawMessages!planner": {
+      "topicPath": "/planner_selector", "diffEnabled": false, "diffMethod": "custom",
+      "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
+    },
+    "RawMessages!controller": {
+      "topicPath": "/controller_selector", "diffEnabled": false, "diffMethod": "custom",
+      "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
+    },
+    "RawMessages!collision": {
+      "topicPath": "/collision_monitor_state", "diffEnabled": false, "diffMethod": "custom",
+      "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
+    },
+
+    "CallService!start_route": {
+      "serviceName": "/start_route",
+      "requestPayload": "{\n  \"route_name\": \"gang_a\"\n}",
+      "layout": "vertical",
+      "buttonText": "Start route",
+      "buttonColor": "#34c759"
+    },
+    "CallService!cancel": {
+      "serviceName": "/cancel_mission",
+      "requestPayload": "{}",
+      "layout": "vertical",
+      "buttonText": "STOP missie",
+      "buttonColor": "#ff3b30"
+    },
+    "CallService!save": {
+      "serviceName": "/route_draft/save",
+      "requestPayload": "{\n  \"name\": \"gang_a\",\n  \"overwrite\": false\n}",
+      "layout": "vertical",
+      "buttonText": "Route opslaan",
+      "buttonColor": "#34c759"
+    },
+    "CallService!get_route": {
+      "serviceName": "/get_route",
+      "requestPayload": "{\n  \"name\": \"gang_a\"\n}",
+      "layout": "vertical",
+      "buttonText": "Route tonen"
+    },
+    "CallService!undo": {
+      "serviceName": "/route_draft/undo",
+      "requestPayload": "{}",
+      "layout": "vertical",
+      "buttonText": "Laatste punt weg"
+    },
+    "CallService!clear": {
+      "serviceName": "/route_draft/clear",
+      "requestPayload": "{}",
+      "layout": "vertical",
+      "buttonText": "Concept leegmaken",
+      "buttonColor": "#ff9500"
+    },
+    "CallService!attach_false": {
+      "serviceName": "/cart/set_attached",
+      "requestPayload": "{\n  \"data\": false\n}",
+      "layout": "vertical",
+      "buttonText": "Kar losgekoppeld",
+      "buttonColor": "#ff9500"
+    },
+    "CallService!attach_true": {
+      "serviceName": "/cart/set_attached",
+      "requestPayload": "{\n  \"data\": true\n}",
+      "layout": "vertical",
+      "buttonText": "Kar zit eronder (forceren)"
+    },
+
+    "RosOut!log": {
+      "searchTerms": [],
+      "minLogLevel": 2
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 },
+  "layout": "Tab!main"
+}

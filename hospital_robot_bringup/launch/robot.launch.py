@@ -37,8 +37,8 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 # Echte kar en robot in meter, gedeeld door dock_cart en cart_mode.
-CART_LENGTH = 0.70      # buitenmaat kar in de rijrichting
-CART_WIDTH = 0.845      # buitenmaat kar dwars
+CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
+CART_WIDTH = 0.860      # buitenmaat kar dwars
 DRIVE_IN_EXTRA = 0.30   # gedockt: base_link zoveel voorbij het kar-midden
 
 
@@ -121,6 +121,7 @@ def generate_launch_description():
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
+                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
                 'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
                 'inflation': [0.80, 3.0],   # beide costmaps, nav2_params_robot.yaml
             }]),

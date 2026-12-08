@@ -17,6 +17,9 @@ Interface:
   pub      planner_selector          (std_msgs/String, transient_local)  planner_id voor de BT
   pub      controller_selector       (std_msgs/String, transient_local)  controller_id voor de BT
   pub      goal_checker_selector     (std_msgs/String, transient_local)  goal_checker_id voor de BT
+  client   <costmap>/clear_around_<costmap>  (nav2_msgs/ClearCostmapAroundRobot)  bij koppelen:
+           wielen die tijdens het inrijden als obstakel zijn gemarkeerd wissen; gemaskeerde
+           stralen (+inf) ruimen ze zelf niet op
   client   <costmap>/<costmap>/set_parameters  inflation_layer (beide costmaps): met kar cart_inflation
            (planner en MPPI houden meer afstand), zonder kar inflation
                                      (PlannerSelector): CartPlanner met kar, anders GridBased
@@ -26,7 +29,10 @@ Interface:
 Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   cart_length, cart_width  buitenmaat kar                              (0.70, 0.845)
   cart_center_x            kar-midden t.o.v. base_link = -dock_cart.drive_in_extra (0.0)
-  margin                   zover steken gedraaide zwenkwielen buiten de kar uit (0.13)
+  margin                   zover steken gedraaide zwenkwielen buiten de kar uit; voor het
+                           wegfilteren van de wielen uit de scan                (0.13)
+  footprint_margin         marge om de kar in de voetafdruk voor Nav2 (planner, collision
+                           monitor); los van margin, zodat het filter ruim blijft  (0.13)
   robot_radius             straal van de footprint in de Nav2-params, zonder kar (0.22)
   attached                 beginstand: True = start met de kar al gekoppeld  (False)
   inflation                [radius, cost_scaling] costmaps zonder kar, als in de Nav2-params
@@ -34,9 +40,11 @@ Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   cart_inflation           [radius, cost_scaling] costmaps met kar         ([1.0, 2.5])
 """
 import math
+from dataclasses import replace
 
 import rclpy
 from geometry_msgs.msg import Point32, Polygon
+from nav2_msgs.srv import ClearCostmapAroundRobot
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.executors import ExternalShutdownException
@@ -67,11 +75,15 @@ class CartModeNode(Node):
 
         self._cart = CartGeometry(param('cart_length', 0.70), param('cart_width', 0.845),
                                   param('cart_center_x', 0.0), param('margin', 0.13))
+        self._footprint_cart = replace(self._cart, margin=param('footprint_margin', 0.13))
         self._robot_radius = param('robot_radius', 0.22)
         self._inflation = {False: param('inflation', [0.55, 3.0]),
                            True: param('cart_inflation', [1.0, 2.5])}
         self._inflation_clients = [self.create_client(SetParameters, f'{c}/{c}/set_parameters')
                                    for c in COSTMAPS]
+        self._clear_clients = [
+            self.create_client(ClearCostmapAroundRobot, f'{c}/clear_around_{c}') for c in COSTMAPS]
+        self._clear_timer = None
         self._attached = False
         self._sensor = {}   # frame_id -> pose van de lidar in base_link (vast, één keer opzoeken)
 
@@ -109,11 +121,27 @@ class CartModeNode(Node):
         for pub in self._footprint_pubs:
             pub.publish(self._footprint())
         self._set_inflation()
+        if attached and self._clear_timer is None:
+            # Na 0,5 s: dan heeft de costmap alleen nog gemaskeerde scans in zijn buffer.
+            self._clear_timer = self.create_timer(0.5, self._clear_cart_marks)
         self.get_logger().info('Met kar: grote voetafdruk, kar-wielen uit de scan' if attached
                                else 'Zonder kar: voetafdruk robot_radius, scan ongefilterd')
 
+    def _clear_cart_marks(self):
+        self.destroy_timer(self._clear_timer)
+        self._clear_timer = None
+        # Vierkant om base_link met zijde reset_distance; ruim om de hele kar plus 10 cm.
+        reach = max(max(abs(x), abs(y)) for x, y in self._cart.footprint(self._robot_radius))
+        request = ClearCostmapAroundRobot.Request(reset_distance=2 * reach + 0.2)
+        for client in self._clear_clients:
+            if client.service_is_ready():
+                client.call_async(request)
+            else:
+                self.get_logger().warn(f'{client.srv_name} niet bereikbaar: oude wielmarkeringen'
+                                       ' blijven in de costmap')
+
     def _footprint(self) -> Polygon:
-        corners = (self._cart.footprint(self._robot_radius) if self._attached
+        corners = (self._footprint_cart.footprint(self._robot_radius) if self._attached
                    else circle_footprint(self._robot_radius))
         return Polygon(points=[Point32(x=float(x), y=float(y)) for x, y in corners])
 

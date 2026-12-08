@@ -103,7 +103,10 @@ kijkrichting. Controleer dat de scan op de muren van de kaart valt.
 
 ## 5. Foxglove
 
-Verbinden: **Foxglove WebSocket → `ws://<ip-van-de-robot>:8765`**. Handige layout:
+Verbinden: **Foxglove WebSocket → `ws://<ip-van-de-robot>:8765`**. Kant-en-klare layout:
+`config/foxglove_layout.json` (Layouts → **Import from file**), met tabbladen Rijden,
+Routes, Kar en Log. In het 3D-panel van **Rijden** gaat Publish Pose naar `/goal_pose`, in
+dat van **Routes** naar `/route_draft/add_pose`. De panels per stuk:
 
 | Panel | Instelling |
 |---|---|
