@@ -122,7 +122,7 @@ def generate_launch_description():
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
                 'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
-                'inflation': [0.80, 3.0],   # global_costmap inflation_layer in nav2_params_robot.yaml
+                'inflation': [0.80, 3.0],   # beide costmaps, nav2_params_robot.yaml
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

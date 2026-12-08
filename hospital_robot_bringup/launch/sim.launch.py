@@ -50,7 +50,7 @@ def _cart(context):
         output='screen', parameters=[{
             'use_sim_time': True, 'attached': with_cart,
             'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
-            'inflation': [0.55, 3.0],   # global_costmap inflation_layer in nav2_params.yaml
+            'inflation': [0.55, 3.0],   # inflation_layer van beide costmaps in nav2_params.yaml
         }])
     if with_cart:
         return [cart_mode]

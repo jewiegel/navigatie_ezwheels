@@ -8,7 +8,7 @@
 # Acties per waypoint (optioneel, zie acties_demo): na aankomst na elkaar uitgevoerd, daarna
 # rijdt de robot door, ook als een actie mislukt. type = naam uit register_tasks() in
 # MissionManagerNode.py (nu: wait {seconds}, spin {angle in rad}, dock_cart {x, y, yaw van het
-# kar-midden in map, zie kar_docken}, pass_door {x, y, yaw van het deurmidden in map, through});
+# kar-midden in map, zie kar_docken});
 # max_retries standaard 1.
 
 routes:

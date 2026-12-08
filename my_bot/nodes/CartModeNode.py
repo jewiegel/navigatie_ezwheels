@@ -17,8 +17,8 @@ Interface:
   pub      planner_selector          (std_msgs/String, transient_local)  planner_id voor de BT
   pub      controller_selector       (std_msgs/String, transient_local)  controller_id voor de BT
   pub      goal_checker_selector     (std_msgs/String, transient_local)  goal_checker_id voor de BT
-  client   global_costmap/global_costmap/set_parameters  inflation_layer: met kar cart_inflation
-           (planner houdt meer afstand, RPP kan niet uitwijken), zonder kar inflation
+  client   <costmap>/<costmap>/set_parameters  inflation_layer (beide costmaps): met kar cart_inflation
+           (planner en MPPI houden meer afstand), zonder kar inflation
                                      (PlannerSelector): CartPlanner met kar, anders GridBased
   service  cart/set_attached         (std_srvs/SetBool)  dock_cart zet True; loskoppelen
            (nog geen actie): ros2 service call /cart/set_attached std_srvs/srv/SetBool "{data: false}"
@@ -29,9 +29,9 @@ Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   margin                   zover steken gedraaide zwenkwielen buiten de kar uit (0.13)
   robot_radius             straal van de footprint in de Nav2-params, zonder kar (0.22)
   attached                 beginstand: True = start met de kar al gekoppeld  (False)
-  inflation                [radius, cost_scaling] global costmap zonder kar, als in de Nav2-params
+  inflation                [radius, cost_scaling] costmaps zonder kar, als in de Nav2-params
                                                                         ([0.55, 3.0])
-  cart_inflation           [radius, cost_scaling] global costmap met kar   ([1.0, 2.5])
+  cart_inflation           [radius, cost_scaling] costmaps met kar         ([1.0, 2.5])
 """
 import math
 
@@ -70,8 +70,8 @@ class CartModeNode(Node):
         self._robot_radius = param('robot_radius', 0.22)
         self._inflation = {False: param('inflation', [0.55, 3.0]),
                            True: param('cart_inflation', [1.0, 2.5])}
-        self._inflation_client = self.create_client(
-            SetParameters, 'global_costmap/global_costmap/set_parameters')
+        self._inflation_clients = [self.create_client(SetParameters, f'{c}/{c}/set_parameters')
+                                   for c in COSTMAPS]
         self._attached = False
         self._sensor = {}   # frame_id -> pose van de lidar in base_link (vast, één keer opzoeken)
 
@@ -118,14 +118,16 @@ class CartModeNode(Node):
         return Polygon(points=[Point32(x=float(x), y=float(y)) for x, y in corners])
 
     def _set_inflation(self):
-        if not self._inflation_client.service_is_ready():
-            return   # costmap nog niet op: _resend_to_new_costmaps zet hem zodra hij er is
         radius, scaling = self._inflation[self._attached]
-        self._inflation_client.call_async(SetParameters.Request(parameters=[
+        request = SetParameters.Request(parameters=[
             Parameter(name=name, value=ParameterValue(
                 type=ParameterType.PARAMETER_DOUBLE, double_value=float(value)))
             for name, value in (('inflation_layer.inflation_radius', radius),
-                                ('inflation_layer.cost_scaling_factor', scaling))]))
+                                ('inflation_layer.cost_scaling_factor', scaling))])
+        for client in self._inflation_clients:
+            # Costmap nog niet op: _resend_to_new_costmaps zet hem zodra hij er is.
+            if client.service_is_ready():
+                client.call_async(request)
 
     def _resend_to_new_costmaps(self):
         for pub, seen in self._footprint_pubs.items():

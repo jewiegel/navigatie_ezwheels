@@ -52,7 +52,7 @@ bt_navigator:
     robot_base_frame: base_link
     odom_topic: /odom
     bt_loop_duration: 10
-    default_server_timeout: 20
+    default_server_timeout: 100   # ms; 20 (Nav2-standaard) is te krap als de CPU vol zit: dan "geen pad" -> blokkade
     wait_for_service_timeout: 1000
     plugin_lib_names:
       - nav2_compute_path_to_pose_action_bt_node
@@ -144,7 +144,7 @@ controller_server:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.35
-      yaw_goal_tolerance: 0.25
+      yaw_goal_tolerance: 3.15             # met kar: eindrichting negeren, niet bijdraaien bij aankomst
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
       debug_trajectory_details: True
@@ -195,7 +195,7 @@ controller_server:
       vx_std: 0.2
       vy_std: 0.0
       wz_std: 0.4
-      vx_max: 0.3
+      vx_max: 0.45
       vx_min: -0.2                   # achteruit langzamer: achter de kar ziet de lidar weinig
       vy_max: 0.0
       wz_max: 1.0
@@ -208,11 +208,10 @@ controller_server:
       visualize: false
       # Laatste meter (threshold_to_consider 1.0): rechtstreeks naar het doel, niet het pad met
       # zijn korte vooruit-achteruit-stukjes volgen (draaien op de plek mag daar).
-      critics: ["ConstraintCritic", "CostCritic", "GoalCritic", "GoalAngleCritic", "PathAlignCritic",
+      critics: ["ConstraintCritic", "CostCritic", "GoalCritic", "PathAlignCritic",   # geen GoalAngleCritic: eindrichting telt niet
                 "PathFollowCritic", "PathAngleCritic", "PreferForwardCritic"]
       ConstraintCritic: {enabled: true, cost_power: 1, cost_weight: 4.0}
       GoalCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, threshold_to_consider: 1.4}
-      GoalAngleCritic: {enabled: true, cost_power: 1, cost_weight: 3.0, threshold_to_consider: 1.0}
       PreferForwardCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, threshold_to_consider: 1.0}
       CostCritic: {enabled: true, cost_power: 1, cost_weight: 3.81, critical_cost: 300.0,
                    consider_footprint: true, collision_cost: 1000000.0, near_goal_distance: 1.0,
@@ -331,19 +330,20 @@ planner_server:
       use_astar: false
       allow_unknown: true
     CartPlanner:                   # met kar (cart_mode kiest via planner_selector): toetst de hele voetafdruk
-      plugin: "nav2_smac_planner/SmacPlannerHybrid"
-      motion_model_for_search: "REEDS_SHEPP"   # ook achteruit (CartFollowPath), om uit doodlopende ruimtes te keren
+      # State Lattice met diff-primitieven: bogen van 1 m en op de plek draaien (de robot onder de kar kan
+      # dat); Hybrid-A* (automodel) kon niet rechtzetten voor een krap gat.
+      plugin: "nav2_smac_planner/SmacPlannerLattice"
+      # shortcut: vast pad naar Iron-installatie; als Nav2 elders staat, via launch invullen.
+      lattice_filepath: "/opt/ros/iron/share/nav2_smac_planner/sample_primitives/5cm_resolution/1m_turning_radius/diff/output.json"
+      allow_reverse_expansion: true      # ook achteruit (CartFollowPath), om uit doodlopende ruimtes te keren
       reverse_penalty: 3.0               # liever vooruit: achter de kar ziet de lidar weinig
-      minimum_turning_radius: 1.0        # ruime bochten met kar; U-bocht vraagt ~2 m + karbreedte
-      angle_quantization_bins: 72
+      rotation_penalty: 1.0              # standaard 5.0: dan koos hij een keermanoeuvre (MPPI kan omkeerpunten niet volgen) boven op de plek draaien
       tolerance: 0.5
       allow_unknown: true
-      downsample_costmap: false
       max_planning_time: 2.0
       max_iterations: 1000000
       analytic_expansion_ratio: 3.5
       analytic_expansion_max_length: 3.0
-      cost_travel_multiplier: 2.0
       cache_obstacle_heuristic: false
       smooth_path: true
 
@@ -411,3 +411,37 @@ velocity_smoother:
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
     velocity_timeout: 1.0
+
+# Laatste schakel voor de aandrijving: alles wat rijdt (velocity_smoother, behavior_server)
+# publiceert op cmd_vel_in; alleen de collision_monitor publiceert op cmd_vel. dock_cart niet:
+# die rijdt onder de kar en zou de kar-wielen als obstakel zien (eigen rijbaancontrole).
+collision_monitor:
+  ros__parameters:
+    use_sim_time: False
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_in"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0          # geen verse scan: stilstaan
+    base_shift_correction: True
+    stop_pub_timeout: 2.0
+    polygons: ["FootprintApproach"]
+    # Rekent de huidige snelheid vooruit met de voetafdruk van de local costmap (met kar de kar
+    # erbij, zie CartModeNode) en remt zo af dat er time_before_collision overblijft; ook achteruit.
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 4              # zoveel scanpunten = obstakel (losse ruispunten niet)
+      visualize: True
+      polygon_pub_topic: "collision_monitor/footprint"
+      enabled: True
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "/laser_1/scan_nav"   # met kar zonder de kar-wielen (CartModeNode)
+      enabled: True

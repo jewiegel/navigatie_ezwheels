@@ -31,10 +31,18 @@
                 <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
                 <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="goal_checker_selector"/>
                 <RateController hz="1.0">
-                  <!-- Kar-planner (alleen vooruit, r 1 m) vindt vlak bij het doel geen pad meer: dan NavFn. -->
-                  <Fallback>
+                  <Fallback name="ReplanIfNeeded">
+                    <!-- Met kar: het pad houden zolang het doel gelijk is, het pad vrij is en het jonger is dan
+                         10 s. Smac koos elke seconde een ander, even goed pad en MPPI schommelde ertussen.
+                         Zonder kar (mismatch) elke seconde opnieuw plannen, zoals altijd. -->
+                    <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="FAILURE">
+                      <ReactiveSequence>
+                        <Inverter><GlobalUpdatedGoal/></Inverter>
+                        <Inverter><PathExpiringTimer seconds="10" path="{path}"/></Inverter>
+                        <IsPathValid path="{path}"/>
+                      </ReactiveSequence>
+                    </BlackboardCheckString>
                     <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
-                    <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
                   </Fallback>
                 </RateController>
                 <FollowPath path="{path}" controller_id="{selected_controller}" goal_checker_id="{selected_goal_checker}" error_code_id="{follow_path_error_code}"/>
@@ -51,12 +59,6 @@
         <ForceFailure>
           <Sequence name="BlockadeProcedure">
             <PublishBlocked blocked="true"/>
-            <!-- Alleen met kar: eerst wat ruimte maken, de kar staat vaak klem met een hoek tegen een muur. -->
-            <ForceSuccess>
-              <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="SUCCESS">
-                <BackUp backup_dist="0.3" backup_speed="0.05" time_allowance="30.0"/>
-              </BlackboardCheckString>
-            </ForceSuccess>
             <RetryUntilSuccessful num_attempts="-1" name="WaitUntilClear">
               <Sequence>
                 <!-- Keep obstacles near the robot: the lidar has a blind spot behind it, so a
