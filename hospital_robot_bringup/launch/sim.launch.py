@@ -85,6 +85,10 @@ def _include(package, launch_file, arguments):
 def generate_launch_description():
     my_bot = get_package_share_directory('my_bot')
     return LaunchDescription([
+        # Eerst: de standaard van map leest world.
+        DeclareLaunchArgument(
+            'world', default_value='ziekenhuis_merged.sdf',
+            description='Wereld in my_bot/worlds, bv. hospital_aws.sdf (AWS-ziekenhuis) of hospital_aws_people.sdf (met lopende mensen)'),
         # Kaart volgt de wereld (zoals de startpose in launch_sim); overschrijfbaar met map:=.
         DeclareLaunchArgument(
             'map', default_value=PythonExpression([
@@ -101,9 +105,6 @@ def generate_launch_description():
             # Source tree, not install/: routes saved with route_draft/save must survive a build.
             default_value='/ros2_ws/src/navigatie_ezwheels/config/routes.yaml',
             description='Routes file of the route_manager (read and written)'),
-        DeclareLaunchArgument(
-            'world', default_value='ziekenhuis_merged.sdf',
-            description='Wereld in my_bot/worlds, bv. hospital_aws.sdf (AWS-ziekenhuis) of hospital_aws_people.sdf (met lopende mensen)'),
         DeclareLaunchArgument(
             'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
         DeclareLaunchArgument(
