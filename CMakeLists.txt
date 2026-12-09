@@ -45,13 +45,15 @@ install(PROGRAMS
   my_bot/nodes/HMIBridgeNode.py
   my_bot/nodes/WaypointTaskNode.py
   my_bot/nodes/WalkingPeopleNode.py
+  my_bot/nodes/CartModeNode.py
+  my_bot/nodes/SimCartCouplerNode.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
 # Packages van MissionManagerNode en RouteManagerServer (import: from mission_manager import ...)
 install(
   DIRECTORY my_bot/mission_manager my_bot/route_manager my_bot/turn_detection
-    my_bot/signal_manager my_bot/hmi_bridge my_bot/actions
+    my_bot/signal_manager my_bot/hmi_bridge my_bot/actions my_bot/cart_mode
   DESTINATION lib/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE
 )

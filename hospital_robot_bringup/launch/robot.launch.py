@@ -17,7 +17,7 @@ Real robot: hospital navigation stack without Gazebo and RViz.
 
 Starts AMCL on the given map, Nav2 with the hospital behavior trees
 (navigation.launch.py, config/nav2_params_robot.yaml), the route_manager, the
-MissionManagerNode, the turn_detector, the signal_manager and optionally the HMI bridge
+MissionManagerNode, the turn_detector, the signal_manager, the cart_mode node and optionally the HMI bridge
 and the foxglove_bridge.
 
 Expects the robot platform (EZ-Wheel / EZ-Way) to provide the hardware side:
@@ -35,6 +35,11 @@ from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+# Echte kar en robot in meter, gedeeld door dock_cart en cart_mode.
+CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
+CART_WIDTH = 0.860      # buitenmaat kar dwars
+DRIVE_IN_EXTRA = 0.30   # gedockt: base_link zoveel voorbij het kar-midden
 
 
 def _include(package, launch_file, arguments):
@@ -97,16 +102,28 @@ def generate_launch_description():
             output='screen',
             # Maten van de echte kar en robot in meter. Uitleg: WaypointTaskNode.py.
             parameters=[{
-                'dock_cart.cart_length': 0.70,   # buitenmaat kar in de rijrichting (ROI)
-                'dock_cart.cart_width': 0.845,   # buitenmaat kar dwars (ROI)
+                'dock_cart.cart_length': CART_LENGTH,
+                'dock_cart.cart_width': CART_WIDTH,
                 'dock_cart.search_margin': 0.25, # ROI tot zover buiten de kar (AMCL-fout)
                 # Lidar ziet alleen de voorkant van de wielen: zoveel verder ligt het echte
                 # midden. 0.055 = ingemeten in Gazebo (zelfde wielen). NAMETEN op de echte kar:
                 # na het docken: staat de robot X cm te kort, tel X/100 erbij op.
                 'dock_cart.depth_offset': 0.055,
                 'dock_cart.robot_half_width': 0.275,  # halve breedte robot (buitenkant wielen)
-                'dock_cart.drive_in_extra': 0.30, # m: base_link zoveel voorbij het kar-midden
+                'dock_cart.drive_in_extra': DRIVE_IN_EXTRA,
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
+            }]),
+        Node(
+            package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
+            # Met kar: grotere voetafdruk en kar-wielen uit de scan voor Nav2. Uitleg: CartModeNode.py.
+            parameters=[{
+                'cart_length': CART_LENGTH,
+                'cart_width': CART_WIDTH,
+                'cart_center_x': -DRIVE_IN_EXTRA,
+                'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
+                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
+                'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
+                'inflation': [0.80, 3.0],   # beide costmaps, nav2_params_robot.yaml
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

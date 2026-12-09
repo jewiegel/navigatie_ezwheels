@@ -33,7 +33,8 @@ HOSPITAL_PLUGINS = [
 ]
 GENERIC_ATTRIBUTES = {'name', 'ID'}
 # Built-in BehaviorTree.CPP nodes are not in the plugin model; their ports used in the tree:
-BUILTIN_PORTS = {'RetryUntilSuccessful': {'num_attempts'}}
+BUILTIN_PORTS = {'RetryUntilSuccessful': {'num_attempts'},
+                 'BlackboardCheckString': {'value_A', 'value_B', 'return_on_mismatch'}}
 
 
 TEMPLATES = ['hospital_navigate.xml.in', 'hospital_navigate_to_pose.xml.in']

@@ -25,15 +25,54 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import (
+    DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 # Gazebo needs a few seconds before /clock, the lidar and /tf exist; earlier gives TF errors.
 NAV_START_DELAY_S = 8.0
 CART_POSE = (6.0, 6.6, 0.0)   # vaste plek van de kar (map = Gazebo-wereld), in de lege kamer
+
+
+def _cart(context):
+    """Kar en cart_mode.
+
+    with_cart:=true: de kar zit vanaf de start vast aan de robot (meerijdende_kar.xacro in
+    het robotmodel, zonder natuurkunde) en cart_mode begint gekoppeld.
+    Anders staat de kar los op CART_POSE (kar_docken); na dock_cart neemt de robot hem mee
+    via de DetachableJoint, aangestuurd door sim_cart_coupler."""
+    with_cart = context.launch_configurations['with_cart'].lower() == 'true'
+    cart_mode = Node(
+        package='my_bot', executable='CartModeNode.py', name='cart_mode',
+        output='screen', parameters=[{
+            'use_sim_time': True, 'attached': with_cart,
+            'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
+            'inflation': [0.55, 3.0],   # inflation_layer van beide costmaps in nav2_params.yaml
+        }])
+    if with_cart:
+        return [cart_mode]
+    return [
+        cart_mode,
+        Node(
+            package='ros_gz_sim', executable='create', output='log',
+            arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
+                       '-Y', str(CART_POSE[2]), '-file',
+                       os.path.join(get_package_share_directory('my_bot'), 'models',
+                                    'rolcontainer', 'model.sdf')]),
+        Node(
+            package='ros_gz_bridge', executable='parameter_bridge', name='kar_bridge',
+            output='log', arguments=[
+                '/kar/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
+                '/kar/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
+                '/kar/state@std_msgs/msg/String[ignition.msgs.StringMsg',
+            ]),
+        Node(
+            package='my_bot', executable='SimCartCouplerNode.py', name='sim_cart_coupler',
+            output='screen', parameters=[{'use_sim_time': True}]),
+    ]
 
 
 def _include(package, launch_file, arguments):
@@ -46,9 +85,16 @@ def _include(package, launch_file, arguments):
 def generate_launch_description():
     my_bot = get_package_share_directory('my_bot')
     return LaunchDescription([
+        # Eerst: de standaard van map leest world.
         DeclareLaunchArgument(
-            'map', default_value='/ros2_ws/maps/ziekenhuis.yaml',
-            description='Map for AMCL'),
+            'world', default_value='ziekenhuis_merged.sdf',
+            description='Wereld in my_bot/worlds, bv. hospital_aws.sdf (AWS-ziekenhuis) of hospital_aws_people.sdf (met lopende mensen)'),
+        # Kaart volgt de wereld (zoals de startpose in launch_sim); overschrijfbaar met map:=.
+        DeclareLaunchArgument(
+            'map', default_value=PythonExpression([
+                "'/ros2_ws/maps/hospital_aws.yaml' if '", LaunchConfiguration('world'),
+                "'.startswith('hospital_aws') else '/ros2_ws/maps/ziekenhuis.yaml'"]),
+            description='Map for AMCL (standaard passend bij world)'),
         DeclareLaunchArgument(
             'timing_file',
             default_value=os.path.join(
@@ -60,10 +106,10 @@ def generate_launch_description():
             default_value='/ros2_ws/src/navigatie_ezwheels/config/routes.yaml',
             description='Routes file of the route_manager (read and written)'),
         DeclareLaunchArgument(
-            'world', default_value='ziekenhuis_merged.sdf',
-            description='Wereld in my_bot/worlds, bv. hospital_aws.sdf (AWS-ziekenhuis) of hospital_aws_people.sdf (met lopende mensen)'),
-        DeclareLaunchArgument(
             'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
+        DeclareLaunchArgument(
+            'with_cart', default_value='false',
+            description='true: robot start met de kar al gekoppeld (rijden met kar testen)'),
 
         # x/y/yaw (startpose) komen als globale launch-argumenten door naar launch_sim.
         _include('my_bot', 'launch_sim.launch.py', {'world': LaunchConfiguration('world')}),
@@ -105,11 +151,7 @@ def generate_launch_description():
             Node(
                 package='my_bot', executable='WaypointTaskNode.py', name='waypoint_tasks',
                 output='screen', parameters=[{'use_sim_time': True}]),
-            # De kar staat altijd op dezelfde plek (zelfde pose als dock_cart in routes.yaml).
-            Node(
-                package='ros_gz_sim', executable='create', output='log',
-                arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
-                           '-Y', str(CART_POSE[2]), '-file',
-                           os.path.join(my_bot, 'models', 'rolcontainer', 'model.sdf')]),
+            # Standaardmaten = de gesimuleerde kar en robot (drive_in_extra 0).
+            OpaqueFunction(function=_cart),
         ]),
     ])

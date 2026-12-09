@@ -43,7 +43,7 @@ amcl:
     z_max: 0.05
     z_rand: 0.5
     z_short: 0.05
-    scan_topic: /laser_1/scan_filtered
+    scan_topic: /laser_1/scan_nav    # CartModeNode: zonder kar-wielen
 
 bt_navigator:
   ros__parameters:
@@ -52,7 +52,7 @@ bt_navigator:
     robot_base_frame: base_link
     odom_topic: /odom
     bt_loop_duration: 10
-    default_server_timeout: 20
+    default_server_timeout: 100   # ms; 20 (Nav2-standaard) is te krap als de CPU vol zit: dan "geen pad" -> blokkade
     wait_for_service_timeout: 1000
     plugin_lib_names:
       - nav2_compute_path_to_pose_action_bt_node
@@ -129,8 +129,8 @@ controller_server:
     min_theta_velocity_threshold: 0.001
     failure_tolerance: 0.3
     progress_checker_plugin: "progress_checker"
-    goal_checker_plugins: ["general_goal_checker"]
-    controller_plugins: ["FollowPath"]
+    goal_checker_plugins: ["general_goal_checker", "cart_goal_checker"]
+    controller_plugins: ["FollowPath", "CartFollowPath"]
     progress_checker:
       plugin: "nav2_controller::SimpleProgressChecker"
       required_movement_radius: 0.5
@@ -140,6 +140,11 @@ controller_server:
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.25
       yaw_goal_tolerance: 0.25
+    cart_goal_checker:             # met kar (cart_mode kiest via goal_checker_selector)
+      stateful: True
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.35
+      yaw_goal_tolerance: 3.15             # met kar: eindrichting negeren, niet bijdraaien bij aankomst
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
       debug_trajectory_details: True
@@ -168,8 +173,8 @@ controller_server:
       trans_stopped_velocity: 0.25
       short_circuit_trajectory_evaluation: True
       stateful: True
-      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
-      BaseObstacle.scale: 0.02
+      critics: ["RotateToGoal", "Oscillation", "ObstacleFootprint", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      ObstacleFootprint.scale: 0.02   # hele voetafdruk (met kar), niet alleen het midden
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -179,6 +184,45 @@ controller_server:
       RotateToGoal.scale: 32.0
       RotateToGoal.slowing_factor: 5.0
       RotateToGoal.lookahead_time: -1.0
+    CartFollowPath:                # met kar (cart_mode kiest via controller_selector): MPPI kiest zelf een vrije
+      # baan (hele voetafdruk) en volgt ook achteruit-stukken van CartPlanner; RPP stopte alleen.
+      plugin: "nav2_mppi_controller::MPPIController"
+      motion_model: "DiffDrive"
+      time_steps: 56
+      model_dt: 0.05
+      batch_size: 2000
+      iteration_count: 1
+      vx_std: 0.2
+      vy_std: 0.0
+      wz_std: 0.4
+      vx_max: 0.45
+      vx_min: -0.2                   # achteruit langzamer: achter de kar ziet de lidar weinig
+      vy_max: 0.0
+      wz_max: 1.0
+      temperature: 0.3
+      gamma: 0.015
+      prune_distance: 1.7
+      transform_tolerance: 0.2
+      reset_period: 1.0
+      regenerate_noises: false
+      visualize: false
+      # Laatste meter (threshold_to_consider 1.0): rechtstreeks naar het doel, niet het pad met
+      # zijn korte vooruit-achteruit-stukjes volgen (draaien op de plek mag daar).
+      critics: ["ConstraintCritic", "CostCritic", "GoalCritic", "PathAlignCritic",   # geen GoalAngleCritic: eindrichting telt niet
+                "PathFollowCritic", "PathAngleCritic", "PreferForwardCritic"]
+      ConstraintCritic: {enabled: true, cost_power: 1, cost_weight: 4.0}
+      GoalCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, threshold_to_consider: 1.4}
+      PreferForwardCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, threshold_to_consider: 1.0}
+      CostCritic: {enabled: true, cost_power: 1, cost_weight: 3.81, critical_cost: 300.0,
+                   consider_footprint: true, collision_cost: 1000000.0, near_goal_distance: 1.0,
+                   trajectory_point_step: 2}
+      PathAlignCritic: {enabled: true, cost_power: 1, cost_weight: 14.0, max_path_occupancy_ratio: 0.05,
+                        trajectory_point_step: 4, threshold_to_consider: 1.0, offset_from_furthest: 20,
+                        use_path_orientations: true}
+      PathFollowCritic: {enabled: true, cost_power: 1, cost_weight: 5.0, offset_from_furthest: 5,
+                         threshold_to_consider: 1.4}
+      PathAngleCritic: {enabled: true, cost_power: 1, cost_weight: 2.0, offset_from_furthest: 4,
+                        threshold_to_consider: 1.0, max_angle_to_furthest: 1.0, mode: 2}
 
 local_costmap:
   local_costmap:
@@ -192,7 +236,9 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.22
+      # 16-hoek om straal 0.22 (= cart_mode zonder kar), geen robot_radius: met robot_radius toetsen
+      # Smac en RPP alleen het middelpunt, ook als cart_mode de karvoetafdruk publiceert.
+      footprint: "[[0.224, 0.000], [0.207, 0.086], [0.159, 0.159], [0.086, 0.207], [0.000, 0.224], [-0.086, 0.207], [-0.159, 0.159], [-0.207, 0.086], [-0.224, 0.000], [-0.207, -0.086], [-0.159, -0.159], [-0.086, -0.207], [0.000, -0.224], [0.086, -0.207], [0.159, -0.159], [0.207, -0.086]]"
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -209,7 +255,7 @@ local_costmap:
         mark_threshold: 0
         observation_sources: scan
         scan:
-          topic: /laser_1/scan_filtered
+          topic: /laser_1/scan_nav
           max_obstacle_height: 2.0
           clearing: True
           marking: True
@@ -231,7 +277,9 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: False
-      robot_radius: 0.22
+      # 16-hoek om straal 0.22 (= cart_mode zonder kar), geen robot_radius: met robot_radius toetsen
+      # Smac en RPP alleen het middelpunt, ook als cart_mode de karvoetafdruk publiceert.
+      footprint: "[[0.224, 0.000], [0.207, 0.086], [0.159, 0.159], [0.086, 0.207], [0.000, 0.224], [-0.086, 0.207], [-0.159, 0.159], [-0.207, 0.086], [-0.224, 0.000], [-0.207, -0.086], [-0.159, -0.159], [-0.086, -0.207], [0.000, -0.224], [0.086, -0.207], [0.159, -0.159], [0.207, -0.086]]"
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -240,7 +288,7 @@ global_costmap:
         enabled: True
         observation_sources: scan
         scan:
-          topic: /laser_1/scan_filtered
+          topic: /laser_1/scan_nav
           max_obstacle_height: 2.0
           clearing: True
           marking: True
@@ -275,12 +323,29 @@ planner_server:
   ros__parameters:
     expected_planner_frequency: 20.0
     use_sim_time: False
-    planner_plugins: ["GridBased"]
-    GridBased:
+    planner_plugins: ["GridBased", "CartPlanner"]
+    GridBased:                     # zonder kar
       plugin: "nav2_navfn_planner/NavfnPlanner"
       tolerance: 0.5
       use_astar: false
       allow_unknown: true
+    CartPlanner:                   # met kar (cart_mode kiest via planner_selector): toetst de hele voetafdruk
+      # State Lattice met diff-primitieven: bogen van 1 m en op de plek draaien (de robot onder de kar kan
+      # dat); Hybrid-A* (automodel) kon niet rechtzetten voor een krap gat.
+      plugin: "nav2_smac_planner/SmacPlannerLattice"
+      # shortcut: vast pad naar Iron-installatie; als Nav2 elders staat, via launch invullen.
+      lattice_filepath: "/opt/ros/iron/share/nav2_smac_planner/sample_primitives/5cm_resolution/1m_turning_radius/diff/output.json"
+      allow_reverse_expansion: true      # ook achteruit (CartFollowPath), om uit doodlopende ruimtes te keren
+      reverse_penalty: 3.0               # liever vooruit: achter de kar ziet de lidar weinig
+      rotation_penalty: 1.0              # standaard 5.0: dan koos hij een keermanoeuvre (MPPI kan omkeerpunten niet volgen) boven op de plek draaien
+      tolerance: 0.5
+      allow_unknown: true
+      max_planning_time: 2.0
+      max_iterations: 1000000
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 3.0
+      cache_obstacle_heuristic: false
+      smooth_path: true
 
 smoother_server:
   ros__parameters:
@@ -346,3 +411,37 @@ velocity_smoother:
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
     velocity_timeout: 1.0
+
+# Laatste schakel voor de aandrijving: alles wat rijdt (velocity_smoother, behavior_server)
+# publiceert op cmd_vel_in; alleen de collision_monitor publiceert op cmd_vel. dock_cart niet:
+# die rijdt onder de kar en zou de kar-wielen als obstakel zien (eigen rijbaancontrole).
+collision_monitor:
+  ros__parameters:
+    use_sim_time: False
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_in"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0          # geen verse scan: stilstaan
+    base_shift_correction: True
+    stop_pub_timeout: 2.0
+    polygons: ["FootprintApproach"]
+    # Rekent de huidige snelheid vooruit met de voetafdruk van de local costmap (met kar de kar
+    # erbij, zie CartModeNode) en remt zo af dat er time_before_collision overblijft; ook achteruit.
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 4              # zoveel scanpunten = obstakel (losse ruispunten niet)
+      visualize: True
+      polygon_pub_topic: "collision_monitor/footprint"
+      enabled: True
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "/laser_1/scan_nav"   # met kar zonder de kar-wielen (CartModeNode)
+      enabled: True

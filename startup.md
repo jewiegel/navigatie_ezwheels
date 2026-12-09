@@ -103,7 +103,10 @@ kijkrichting. Controleer dat de scan op de muren van de kaart valt.
 
 ## 5. Foxglove
 
-Verbinden: **Foxglove WebSocket → `ws://<ip-van-de-robot>:8765`**. Handige layout:
+Verbinden: **Foxglove WebSocket → `ws://<ip-van-de-robot>:8765`**. Kant-en-klare layout:
+`config/foxglove_layout.json` (Layouts → **Import from file**), met tabbladen Rijden,
+Routes, Kar en Log. In het 3D-panel van **Rijden** gaat Publish Pose naar `/goal_pose`, in
+dat van **Routes** naar `/route_draft/add_pose`. De panels per stuk:
 
 | Panel | Instelling |
 |---|---|
@@ -157,7 +160,8 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 | Probleem | Oorzaak / oplossing |
 |---|---|
 | Log herhaalt `Timed out waiting for transform from base_link to odom` | Driver draait niet, of andere `CYCLONEDDS_URI`/`ROS_DOMAIN_ID` |
-| Costmap leeg, robot rijdt tegen dingen | Geen `/laser_1/scan_filtered` |
+| Costmap leeg, robot rijdt tegen dingen | Geen `/laser_1/scan_filtered`, of `cart_mode` draait niet (Nav2 leest `/laser_1/scan_nav`) |
+| Na docken: kar-wielen als obstakel, robot komt niet weg | `cart/attached` staat niet op `true`: `ros2 service call /cart/set_attached std_srvs/srv/SetBool "{data: true}"` |
 | Dubbele nodes / vreemde Nav2-fouten | EZ-Way automatic mode draait nog |
 | `missing required argument 'map'` of `'routes_file'` | Argument vergeten |
 | Scan valt naast de muren | Beginpositie opnieuw zetten |
