@@ -238,7 +238,7 @@ frontier_explorer:
     frontier_suppression_expansion_size_m: 0.5
 
     # Suppression entry lifetime in seconds before old regions and attempts are removed.
-    frontier_suppression_timeout_s: 90.0
+    frontier_suppression_timeout_s: 900.0
 
     # Maximum allowed time in seconds without meaningful progress before a frontier goal is canceled.
     frontier_suppression_no_progress_timeout_s: 20.0

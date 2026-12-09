@@ -20,13 +20,16 @@ en nav2_params_robot.yaml. Verwacht van het platform: /laser_1/scan_filtered, /o
 TF odom -> base_footprint -> base_link -> laser_1. Geen AMCL: slam_toolbox levert map -> odom.
 Start exploratie met: ros2 run frontier_exploration_ros2 frontier_exploration_ctl start
 Kaart opslaan: ros2 run nav2_map_server map_saver_cli -f <pad>/<naam>
+Zet eerst de ziekenhuisstack (supervisor: hospital-robot) stil; terug: supervisorctl start hospital-robot.
 """
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            RegisterEventHandler)
+from launch.event_handlers import OnProcessExit
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -38,18 +41,25 @@ ROBOT_FRAME = 'base_link'
 
 def generate_launch_description():
     my_bot = get_package_share_directory('my_bot')
+    # Ziekenhuisstack draait AMCL: die en slam_toolbox publiceren anders allebei map -> odom.
+    stop_hospital = ExecuteProcess(
+        cmd=['supervisorctl', 'stop', 'hospital-robot'], output='screen')
     return LaunchDescription([
         DeclareLaunchArgument(
             'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
-
+        stop_hospital,
+        RegisterEventHandler(OnProcessExit(target_action=stop_hospital, on_exit=[
         Node(
             package='slam_toolbox', executable='async_slam_toolbox_node', name='slam_toolbox',
             output='screen',
             parameters=[os.path.join(my_bot, 'config', 'mapper_params_explore.yaml'),
                         {'use_sim_time': False, 'base_frame': ROBOT_FRAME}]),
-        # Standaard Nav2-BT (met spin/backup en abort), net als in de sim-exploratie.
+        # Ziekenhuis-BT: geen spin/backup (lidar blind achter), na blockade_attempts ABORTED,
+        # zodat frontier_explorer de frontier onderdrukt.
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(my_bot, 'launch', 'navigation_launch.py')),
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory('hospital_robot_bringup'), 'launch',
+                'navigation.launch.py')),
             launch_arguments={
                 'params_file': os.path.join(my_bot, 'config', 'nav2_params_robot.yaml'),
                 'use_sim_time': 'false',
@@ -63,4 +73,5 @@ def generate_launch_description():
             package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
             output='log', parameters=[{'port': 8765}],
             condition=IfCondition(LaunchConfiguration('foxglove'))),
+        ])),
     ])
