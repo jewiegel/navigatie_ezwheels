@@ -26,7 +26,8 @@ modes:
     goal_checker: cart_goal_checker   # 0,35 m, eindrichting genegeerd
     footprint: cart
     # radius niet onder 0.86 (omschreven straal kar-voetafdruk): anders kunnen CartPlanner en
-    # MPPI niet snel toetsen. Dichter langs obstakels: cost_scaling_factor omhoog.
-    inflation: [0.90, 6.0]
+    # MPPI niet snel toetsen. Scaling 6.0 bracht de kar zo krap langs obstakels dat hij
+    # niet meer kon keren; 3.0 houdt draairuimte.
+    inflation: [0.90, 3.0]
     localization: AMCL
     preconditions: [cart_coupled]

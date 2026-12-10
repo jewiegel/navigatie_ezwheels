@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Nav2Configurator: zet Nav2 in de stand van een ModeProfile.
 
-  pub     planner_selector, controller_selector, goal_checker_selector  (std_msgs/String,
-          transient_local)  plugin-namen voor de BT (PlannerSelector e.d.)
+  pub     hospital/planner_selector, hospital/controller_selector, hospital/goal_checker_selector
+          (std_msgs/String, transient_local)  plugin-namen voor de BT (PlannerSelector e.d.).
+          Eigen namen: EZ-Way (amr_manager) publiceert op /planner_selector en
+          /controller_selector zijn eigen plugins (Waypoint, RPPFollowPath); die bestaan bij
+          ons niet.
   pub     local_costmap/footprint, global_costmap/footprint  (geometry_msgs/Polygon)
   client  <costmap>/<costmap>/set_parameters  inflation_layer.inflation_radius en
           cost_scaling_factor van beide costmaps
@@ -32,8 +35,9 @@ class Nav2Configurator(NavConfigurator):
                             for kind, corners in footprints.items()}
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self._selectors = {topic: node.create_publisher(String, topic, latched)
-                           for topic in ('planner_selector', 'controller_selector',
-                                         'goal_checker_selector')}
+                           for topic in ('hospital/planner_selector',
+                                         'hospital/controller_selector',
+                                         'hospital/goal_checker_selector')}
         self._inflation_clients = [node.create_client(SetParameters, f'{c}/{c}/set_parameters')
                                    for c in COSTMAPS]
         self._clear_clients = [node.create_client(ClearCostmapAroundRobot, f'{c}/clear_around_{c}')
@@ -49,9 +53,9 @@ class Nav2Configurator(NavConfigurator):
 
     def apply(self, profile: ModeProfile) -> Result:
         self._profile = profile
-        for topic, plugin in (('planner_selector', profile.planner),
-                              ('controller_selector', profile.controller),
-                              ('goal_checker_selector', profile.goal_checker)):
+        for topic, plugin in (('hospital/planner_selector', profile.planner),
+                              ('hospital/controller_selector', profile.controller),
+                              ('hospital/goal_checker_selector', profile.goal_checker)):
             self._selectors[topic].publish(String(data=plugin))
         for pub in self._footprint_pubs:
             pub.publish(self._footprints[profile.footprint])

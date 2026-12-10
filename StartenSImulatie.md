@@ -111,7 +111,8 @@ een Nav2-doel.
 - Rijdt **waypoint voor waypoint**: plannen naar het volgende waypoint, rijden tot het
   bereikt is (0,25 m en 0,25 rad), naar de yaw van het waypoint draaien, door.
 - **Blokkade** (geen pad, of `progress_timeout_s` lang geen 0,5 m voortgang): eerst
-  `blockade_grace_s` stilstaan en opnieuw proberen (2x); lukt het dan nog niet:
+  `blockade_grace_s` stilstaan (met kar daarna 0,3 m recht terug, waar hij vandaan kwam:
+  MPPI kan een keerpunt niet volgen) en opnieuw proberen (2x); lukt het dan nog niet:
   `navigation/blocked` → `true`, dan steeds costmaps wissen (behalve rond de robot),
   `blockade_wait_s` wachten en opnieuw plannen. Lukt dat: `navigation/blocked` →
   `false` en verder. De robot **geeft nooit op**; alleen `cancel_mission` stopt hem.

@@ -190,7 +190,7 @@ controller_server:
       motion_model: "DiffDrive"
       time_steps: 56
       model_dt: 0.05
-      batch_size: 2000
+      batch_size: 1000               # Nav2-standaard; 2000 haalde de 20 Hz net niet op deze i5
       iteration_count: 1
       vx_std: 0.2
       vy_std: 0.0
