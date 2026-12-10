@@ -1,0 +1,11 @@
+# Alleen de voorste 180° van de lidar (±90°). De lidar zelf kijkt ±132° en ziet aan de
+# randen (±130°) de eigen wielen/beugels; de kijkhoek in de lidar mag niet aangepast worden
+# (veiligheidsfuncties). Gebruikt door SLAM en de costmaps; AMCL en docken houden de volle scan.
+front_scan_filter:
+  ros__parameters:
+    filter1:
+      name: front_180
+      type: laser_filters/LaserScanAngularBoundsFilter
+      params:
+        lower_angle: -1.5708
+        upper_angle: 1.5708
