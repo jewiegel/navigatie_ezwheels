@@ -235,8 +235,8 @@ local_costmap:
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 1.5
-        inflation_radius: 0.3
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.55
       voxel_layer:
         plugin: "nav2_costmap_2d::VoxelLayer"
         enabled: True
@@ -271,8 +271,9 @@ global_costmap:
       robot_base_frame: base_link
       transform_tolerance: 1.0
       use_sim_time: False
-      # Exacte omtrek uit description/*.xacro (romp, wielen, lidar), in base_link.
-      footprint: "[[0.22, 0.0], [0.205, 0.035], [0.17, 0.05], [0.12, 0.05], [0.12, 0.2], [0.1, 0.2], [0.1, 0.245], [-0.1, 0.245], [-0.1, 0.2], [-0.38, 0.2], [-0.38, -0.2], [-0.1, -0.2], [-0.1, -0.245], [0.1, -0.245], [0.1, -0.2], [0.12, -0.2], [0.12, -0.05], [0.17, -0.05], [0.205, -0.035]]"
+      # Rechthoek om de exacte omtrek: de neus maakt de inscribed radius anders 0.13 m en dan
+      # plant NavFn door gaten waar de robot niet past. MPPI (local costmap) houdt de exacte vorm.
+      footprint: "[[0.22, 0.245], [0.22, -0.245], [-0.38, -0.245], [-0.38, 0.245]]"
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -295,8 +296,8 @@ global_costmap:
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 1.5
-        inflation_radius: 0.3
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.55
       always_send_full_costmap: True
 
 map_server:
