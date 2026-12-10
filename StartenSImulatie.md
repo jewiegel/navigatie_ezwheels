@@ -135,8 +135,9 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
    (ook als pijlen op `/route_preview`).
 
 - **Acties op een waypoint** (optioneel): na aankomst voert de mission_manager ze na
-  elkaar uit (`EXECUTING_TASKS`), daarna rijdt de robot verder, ook als een actie
-  mislukt (na `max_retries` extra pogingen, standaard 1). Zie route `acties_demo`:
+  elkaar uit (`EXECUTING_TASKS`), daarna rijdt de robot verder. Mislukt een actie (ook na
+  `max_retries` extra pogingen, standaard 1), dan stopt de missie in `WAITING_OPERATOR`
+  (gevarenlichten, toeter); verder met `cancel_mission` en de route opnieuw starten. Zie route `acties_demo`:
   ```yaml
   - name: keerpunt
     x: 3.19
@@ -185,6 +186,14 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
+- **Bevestigen door de operator:** na `dock_cart` en na `undock_cart` blijft de robot stilstaan
+  (gevarenlichten aan) tot iemand heeft gekeken of de kar goed vast, of goed los, zit:
+  ```bash
+  ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: true}"    # goed: verder
+  ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: false}"   # niet goed: missie stopt
+  ```
+  Bij `false` stopt de missie in `WAITING_OPERATOR`. Er is geen timeout: hij wacht tot er
+  geantwoord wordt (of `cancel_mission`).
 - **`undock_cart`** koppelt de kar los (`cart/set_attached false`: modus `normaal`, in Gazebo
   laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
   waar `dock_cart` uitlijnde. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er

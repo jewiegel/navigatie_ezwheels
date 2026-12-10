@@ -73,6 +73,7 @@ class DockCarTask(WaypointTaskServerBase):
 
     Vanaf stap 2 tot het einde staat docking/active op True (signal_manager: alarmlichten).
     Gelukt: cart/set_attached (ModeManagerNode) gaat op True: kar-modus, Nav2 rekent met de kar.
+    Daarna wacht hij op de operator (operator/confirm, std_srvs/SetBool): false = mislukt.
     """
 
     def __init__(self, node, callback_group=None):
@@ -112,6 +113,10 @@ class DockCarTask(WaypointTaskServerBase):
                                  callback_group=callback_group)
         self._attached = False
         self._exit = None          # (as-pose bij loskoppelen in odom, afstand): undock bezig
+        self._confirm = None       # threading.Event zolang op de operator gewacht wordt
+        self._confirmed = False
+        node.create_service(SetBool, 'operator/confirm', self._on_confirm,
+                            callback_group=callback_group)
         node.create_subscription(
             Bool, 'cart/attached', lambda m: setattr(self, '_attached', m.data),
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
@@ -191,6 +196,7 @@ class DockCarTask(WaypointTaskServerBase):
                 raise _Abort('te onnauwkeurig ' + message)
             self._set_cart(True)
             self._log.info(message)
+            self._wait_for_operator(feedback, 'zit de kar goed vast?')
             return TaskResult(True, message)
         except _Abort as e:
             self._log.warn(f'dock_cart mislukt: {e}')
@@ -241,6 +247,7 @@ class DockCarTask(WaypointTaskServerBase):
             message = (f'losgekoppeld en {-x:.2f} m achteruit gereden '
                        f'(opzij {1000 * y:+.1f} mm)')
             self._log.info(message)
+            self._wait_for_operator(feedback, 'staat de kar goed los en vrij van de robot?')
             return TaskResult(True, message)
         except _Abort as e:
             self._log.warn(f'undock_cart mislukt: {e}')
@@ -279,6 +286,35 @@ class DockCarTask(WaypointTaskServerBase):
             raise
         if result.result().status != GoalStatus.STATUS_SUCCEEDED:
             raise _Abort(f'Nav2 kwam niet bij de kar (status {result.result().status})')
+
+    def _wait_for_operator(self, feedback, question):
+        """Stilstaan tot de operator antwoordt via operator/confirm (std_srvs/SetBool):
+        true = goed, verder; false = niet goed: actie mislukt, de missie stopt."""
+        event = threading.Event()
+        with self._lock:
+            self._confirm = event
+        self._log.info(f'Wachten op de operator: {question} Antwoord: ros2 service call '
+                       '/operator/confirm std_srvs/srv/SetBool "{data: true}" (false = niet goed)')
+        feedback(f'wachten op de operator: {question}')
+        try:
+            while not event.wait(LOOP_S):
+                self._check_cancel()
+        finally:
+            with self._lock:
+                self._confirm = None
+        if not self._confirmed:
+            raise _Abort(f'operator: niet goed ({question})')
+
+    def _on_confirm(self, request, response):
+        with self._lock:
+            waiting = self._confirm is not None
+            if waiting:
+                self._confirmed = request.data
+                self._confirm.set()
+        response.success = waiting
+        response.message = (('goed: verder' if request.data else 'niet goed: missie stopt')
+                            if waiting else 'er wordt niet op de operator gewacht')
+        return response
 
     def _set_cart(self, attached):
         """mode_manager: met kar rekent Nav2 met de grote voetafdruk en filtert cart_mode de

@@ -15,6 +15,8 @@ Interface:
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
   action  undock_cart  (idem)  kar loskoppelen (cart/set_attached False) en recht achteruit
           eronder uit (standaard 1 m, params distance); alleen als cart/attached True is
+  service operator/confirm (std_srvs/SetBool): na dock_cart en undock_cart staat de robot stil
+          tot de operator antwoordt: true = kar zit goed, verder; false = actie mislukt
 
 Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   cart_length, cart_width  buitenmaat van de kar (ROI)                       (0.70, 0.845)

@@ -30,8 +30,9 @@ class MissionStateMachine():
     commands terug; de node voert ze uit via de MissionPorts.
 
     De route gaat in stukken naar Nav2: elk stuk eindigt op een waypoint met
-    acties. Na aankomst worden die acties na elkaar uitgevoerd; geslaagd of
-    (na max_retries) mislukt, daarna rijdt de robot het volgende stuk."""
+    acties. Na aankomst worden die acties na elkaar uitgevoerd, daarna rijdt de
+    robot het volgende stuk. Mislukt een actie (ook na max_retries), dan stopt de
+    missie in WAITING_OPERATOR: bv. zonder (goed gekoppelde) kar niet doorrijden."""
 
     def __init__(self):
         self.state: MissionState = S.IDLE
@@ -96,7 +97,8 @@ class MissionStateMachine():
             self._retries += 1
             commands.append(ExecuteTaskCommand(self._tasks[0]))
             return S.EXECUTING_TASKS
-        # Geslaagd, of mislukt zonder pogingen over: altijd door met de route.
+        if event.kind is K.TASK_FAILED:
+            return S.WAITING_OPERATOR   # niet doorrijden: operator kijkt, daarna cancel_mission
         self._tasks.pop(0)
         self._retries = 0
         return self._next_task(commands)
