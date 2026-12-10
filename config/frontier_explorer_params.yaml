@@ -110,9 +110,10 @@ frontier_explorer:
     # Use if you are having issues with SLAM or Nav2.
     frontier_suppression_enabled: true
 
-    # Behavior when frontiers exist but all of them are temporarily suppressed: stay or return_to_start. 
+    # Behavior when frontiers exist but all of them are temporarily suppressed: stay, return_to_start or complete.
+    # complete: publish exploration_complete and stop (only unreachable frontiers left).
     # Requires `frontier_suppression_enabled: true`
-    all_frontiers_suppressed_behavior: return_to_start
+    all_frontiers_suppressed_behavior: complete
 
 
     # --------------- Algorithm Configuration - Advanced Users --------------- #

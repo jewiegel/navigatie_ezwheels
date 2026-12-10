@@ -10,7 +10,7 @@ robot anders is.
 ## In het kort
 
 ```bash
-docker exec -it ez-way-v2-ros2-iron-amr bash
+docker exec -it -u ez-way-v2-ros2-iron-amr bash
 export CYCLONEDDS_URI=file:///home/ezway/.config/ez-way/ez_way_bringup/cyclonedds_config.xml
 export ROS_LOG_DIR=/tmp
 cd <workspace> && source install/setup.bash

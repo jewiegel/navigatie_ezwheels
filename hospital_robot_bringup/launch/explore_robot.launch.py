@@ -28,7 +28,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
-                            RegisterEventHandler)
+                            RegisterEventHandler, SetEnvironmentVariable)
 from launch.event_handlers import OnProcessExit
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -47,6 +47,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
+        # EZ-Way (odom, TF, lidar) draait op CycloneDDS; een root-shell valt anders terug op FastDDS.
+        SetEnvironmentVariable('RMW_IMPLEMENTATION', 'rmw_cyclonedds_cpp'),
         stop_hospital,
         RegisterEventHandler(OnProcessExit(target_action=stop_hospital, on_exit=[
         Node(
