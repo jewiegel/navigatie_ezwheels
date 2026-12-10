@@ -17,7 +17,7 @@ Start Nav2 met de behavior tree van de ziekenhuisrobot.
 ## Wat de launch doet
 
 1. Leest `navigation.*` uit `timing.yaml`; ontbreekt een sleutel → harde fout.
-2. Vult `${blockade_wait_s}` in; staat er daarna nog een
+2. Vult `${blockade_grace_s}` en `${blockade_wait_s}` in; staat er daarna nog een
    `${` in de XML → harde fout met regelnummer. Dat gebeurt voor beide sjablonen;
    resultaat in `/tmp/hospital_navigate_*.xml` en `/tmp/hospital_navigate_to_pose_*.xml`.
 3. Maakt een kopie van het Nav2-parameterbestand met:
@@ -44,6 +44,7 @@ ros2 topic echo navigation/blocked --qos-durability transient_local
 | `timing.yaml` | Betekenis |
 |---|---|
 | `navigation.progress_timeout_s` | progress checker: zoveel s zonder voortgang → FollowPath faalt |
+| `navigation.blockade_grace_s` | zoveel s stilstaan en opnieuw proberen (2x) voordat `navigation/blocked` true wordt |
 | `navigation.blockade_wait_s` | tijd tussen twee checks of het pad weer vrij is tijdens een blokkade |
 
 ## Testen

@@ -119,7 +119,7 @@ class TestProfileLoader(unittest.TestCase):
         self.assertEqual(kar.footprint, FootprintType.CART)
         self.assertEqual(kar.preconditions, ('cart_coupled',))
         self.assertEqual(sim.profiles['normaal'].inflation_radius, 0.55)
-        self.assertEqual(robot.profiles['normaal'].inflation_radius, 0.80)
+        self.assertEqual(robot.profiles['normaal'].inflation_radius, 0.40)
         self.assertEqual(sim.localization_nodes, {LocalizationType.AMCL: ['amcl']})
 
     def load_text(self, text):

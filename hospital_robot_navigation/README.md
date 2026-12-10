@@ -40,6 +40,7 @@
 
 | Placeholder | Bron (`hospital_robot_bringup/config/timing.yaml`) |
 |---|---|
+| `${blockade_grace_s}` | `navigation.blockade_grace_s` — `Wait.wait_duration` in `RecoveryNode` GraceBeforeBlocked: stilstaan en opnieuw proberen (2x) voor 'geblokkeerd' |
 | `${blockade_wait_s}` | `navigation.blockade_wait_s` — `Wait.wait_duration`: tijd tussen twee checks tijdens een blokkade |
 
 De sjabloon wordt bij het opstarten ingevuld door `hospital_robot_bringup`.

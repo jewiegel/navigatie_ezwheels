@@ -3,7 +3,7 @@
   Single-goal counterpart of hospital_navigate.xml.in, with the same blockade
   behaviour. Used for RViz "2D Goal Pose" and by the waypoint_follower.
 
-  Template: ${blockade_wait_s} is filled in at launch from
+  Template: ${blockade_grace_s} and ${blockade_wait_s} are filled in at launch from
   hospital_robot_bringup/config/timing.yaml (navigation.*).
 
   Plan to {goal} (replanned every second, so a new goal sent while driving is
@@ -11,7 +11,7 @@
   blocked or 10 s old) and follow until the goal checker reports it reached.
 
   The tree never gives up: only reaching the goal or cancelling it ends it.
-  If planning or following fails, the blockade procedure reports
+  If planning or following still fails after the grace retries, the blockade procedure reports
   navigation/blocked=true once, then repeats clear far-away costmap cells -> wait ->
   plan to the goal until a plan succeeds, and only then reports false and resumes.
 -->
@@ -19,28 +19,33 @@
   <BehaviorTree ID="HospitalNavigateToPose">
     <RetryUntilSuccessful num_attempts="-1" name="KeepNavigating">
       <Fallback name="GoalOrBlockade">
-        <PipelineSequence name="NavigateWithReplanning">
-          <!-- Zonder kar GridBased (NavFn) + FollowPath (DWB); met kar CartPlanner (Smac) + CartFollowPath (MPPI, ook achteruit) + ruimere doelmarge: mode_manager kiest (modes.yaml). -->
-          <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
-          <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
-          <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="goal_checker_selector"/>
-          <RateController hz="1.0">
-            <Fallback name="ReplanIfNeeded">
-              <!-- Met kar: het pad houden zolang het doel gelijk is, het pad vrij is en het jonger is dan
-                   10 s. Smac koos elke seconde een ander, even goed pad en MPPI schommelde ertussen.
-                   Zonder kar (mismatch) elke seconde opnieuw plannen, zoals altijd. -->
-              <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="FAILURE">
-                <ReactiveSequence>
-                  <Inverter><GlobalUpdatedGoal/></Inverter>
-                  <Inverter><PathExpiringTimer seconds="10" path="{path}"/></Inverter>
-                  <IsPathValid path="{path}"/>
-                </ReactiveSequence>
-              </BlackboardCheckString>
-              <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
-            </Fallback>
-          </RateController>
-          <FollowPath path="{path}" controller_id="{selected_controller}" goal_checker_id="{selected_goal_checker}" error_code_id="{follow_path_error_code}"/>
-        </PipelineSequence>
+        <!-- Eerst geduld: mislukt plannen of volgen (iemand loopt langs, één slechte
+             controllercyclus), dan stil wachten en opnieuw; pas daarna "geblokkeerd". -->
+        <RecoveryNode number_of_retries="2" name="GraceBeforeBlocked">
+          <PipelineSequence name="NavigateWithReplanning">
+            <!-- Zonder kar GridBased (NavFn) + FollowPath (DWB); met kar CartPlanner (Smac) + CartFollowPath (MPPI, ook achteruit) + ruimere doelmarge: mode_manager kiest (modes.yaml). -->
+            <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+            <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+            <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="goal_checker_selector"/>
+            <RateController hz="1.0">
+              <Fallback name="ReplanIfNeeded">
+                <!-- Met kar: het pad houden zolang het doel gelijk is, het pad vrij is en het jonger is dan
+                     10 s. Smac koos elke seconde een ander, even goed pad en MPPI schommelde ertussen.
+                     Zonder kar (mismatch) elke seconde opnieuw plannen, zoals altijd. -->
+                <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="FAILURE">
+                  <ReactiveSequence>
+                    <Inverter><GlobalUpdatedGoal/></Inverter>
+                    <Inverter><PathExpiringTimer seconds="10" path="{path}"/></Inverter>
+                    <IsPathValid path="{path}"/>
+                  </ReactiveSequence>
+                </BlackboardCheckString>
+                <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
+              </Fallback>
+            </RateController>
+            <FollowPath path="{path}" controller_id="{selected_controller}" goal_checker_id="{selected_goal_checker}" error_code_id="{follow_path_error_code}"/>
+          </PipelineSequence>
+          <Wait wait_duration="${blockade_grace_s}"/>
+        </RecoveryNode>
         <!-- Always fails after the blockade is lifted, so KeepNavigating resumes driving. -->
         <ForceFailure>
           <Sequence name="BlockadeProcedure">

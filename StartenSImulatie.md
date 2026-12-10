@@ -110,11 +110,12 @@ een Nav2-doel.
 
 - Rijdt **waypoint voor waypoint**: plannen naar het volgende waypoint, rijden tot het
   bereikt is (0,25 m en 0,25 rad), naar de yaw van het waypoint draaien, door.
-- **Blokkade** (geen pad, of `progress_timeout_s` lang geen 0,5 m voortgang):
+- **Blokkade** (geen pad, of `progress_timeout_s` lang geen 0,5 m voortgang): eerst
+  `blockade_grace_s` stilstaan en opnieuw proberen (2x); lukt het dan nog niet:
   `navigation/blocked` → `true`, dan steeds costmaps wissen (behalve rond de robot),
   `blockade_wait_s` wachten en opnieuw plannen. Lukt dat: `navigation/blocked` →
   `false` en verder. De robot **geeft nooit op**; alleen `cancel_mission` stopt hem.
-- Tijden in `hospital_robot_bringup/config/timing.yaml` (beide standaard 10 s).
+- Tijden in `hospital_robot_bringup/config/timing.yaml` (`blockade_grace_s` 3 s, de andere twee 10 s).
 
 ## 4. Routes maken
 
@@ -154,8 +155,9 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   naar Nav2, elk stuk eindigt op een waypoint met acties: daar stopt de robot.
 - **`dock_cart`** rijdt de robot nauwkeurig midden onder de kar. `params: {x, y, yaw}` is
   het midden van de kar in `map` (±10 cm en ±5° is genoeg), `yaw` de rijrichting van de
-  robot eronder (hij rijdt erin vanaf de andere kant). Nav2 brengt de robot grof 1,4 m voor
-  de kar. Daar staat hij stil en meet de kar in een ROI (`CartRoi.py`), zonder
+  robot eronder (hij rijdt erin vanaf de andere kant). Het waypoint met `dock_cart` is de
+  startplek: recht voor de kar (1-2 m), met de neus ernaartoe; vanaf daar rijdt hij niet eerst
+  nog ergens heen. Daar staat hij stil en meet de kar in een ROI (`CartRoi.py`), zonder
   wielherkenning: de buitenmaat van de kar plus `search_margin` (25 cm) rond de opgegeven
   plek; alles daarbuiten (stoelen, banken, muren) telt niet mee. In de ROI zoekt hij de vrije
   rijbaan (minstens de robotbreedte); links en rechts daarvan het voor- en achterwiel (elk
@@ -163,7 +165,7 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   mee). Het midden tussen de vier groepjes punten is de middellijn; de diepte krijgt er
   `depth_offset` bij (de lidar ziet alleen de voorkant van de wielen). Daarna nog twee keer
   meten met een krappe ROI rond de uitkomst. Dan lijnt hij uit, 1 m voor de kar, meet opnieuw
-  en rijdt recht naar binnen. Gevarenlichten staan aan vanaf 1,4 m tot het einde.
+  en rijdt recht naar binnen. Gevarenlichten staan aan vanaf het meten tot het einde.
   - Nauwkeurigheid in Gazebo (3 proeven, AMCL 6-8 cm ernaast): ~1 cm diepte, ~6 mm opzij,
     < 0,5 graden. Echte opname: herhaalbaar binnen ~6 mm en 0,7 graden.
   - Staan de wielen anders gedraaid (kar verschoven), dan schuift het midden mee: tot ~3 cm
@@ -248,7 +250,7 @@ een bocht **bij** een waypoint op tijd gemeld wordt. Logt elke verandering, bv.
 
 | Uitgang | Waarde | Wanneer |
 |---|---|---|
-| `/indicators` | `gevaar` | blokkade, koppelen aan de kar (`dock_cart`, vanaf 1,4 m voor de kar), `WAITING_OPERATOR`/`ERROR`, of tijdens het rijden een bron die wegvalt |
+| `/indicators` | `gevaar` | blokkade, koppelen aan de kar (`dock_cart`, vanaf het meten bij het waypoint), `WAITING_OPERATOR`/`ERROR`, of tijdens het rijden een bron die wegvalt |
 | | `links` / `rechts` | onderweg: de komende bocht; binnen `at_turn_m` (0,5 m): de echte draairichting. Brandt `hold_s` (1 s) na |
 | | `uit` | anders |
 | `/buzzer_pattern` | `elke_5s` → `uit` | zolang de route geblokkeerd is |

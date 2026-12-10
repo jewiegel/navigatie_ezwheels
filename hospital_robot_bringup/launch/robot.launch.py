@@ -52,8 +52,12 @@ def _include(package, launch_file, arguments):
 
 
 def _localization(context, params_file):
-    """AMCL op de kaart, met de startpositie van die kaart: 'initial_pose: [x, y, yaw]' in de
-    map-yaml (map_server negeert die regel). Zonder die regel: initial_pose uit params_file."""
+    """
+    Start AMCL op de kaart, met de startpositie van die kaart.
+
+    'initial_pose: [x, y, yaw]' in de map-yaml (map_server negeert die regel). Zonder die
+    regel: initial_pose uit params_file.
+    """
     with open(LaunchConfiguration('map').perform(context)) as f:
         pose = yaml.safe_load(f).get('initial_pose')
     if pose is not None:
@@ -149,6 +153,7 @@ def generate_launch_description():
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
+                'fov_deg': 220.0,       # kijkhoek scan voor Nav2 (lidar zelf: 264 graden)
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

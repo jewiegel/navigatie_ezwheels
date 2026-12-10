@@ -151,7 +151,8 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 ## 8. Instellingen
 
 - `hospital_robot_bringup/config/timing.yaml`: `progress_timeout_s` (10 s zonder 0,5 m
-  voortgang → blokkade) en `blockade_wait_s` (10 s tussen twee checks).
+  voortgang), `blockade_grace_s` (3 s stilstaan en opnieuw proberen, 2x, voordat hij
+  'geblokkeerd' meldt) en `blockade_wait_s` (10 s tussen twee checks).
 - `config/nav2_params_robot.yaml`: o.a. `max_vel_x` (0,5 m/s), `xy_goal_tolerance` /
   `yaw_goal_tolerance` (0,25), `inflation_radius` (0,80 m), detectieafstand
   (`obstacle_max_range`, grootte local costmap).

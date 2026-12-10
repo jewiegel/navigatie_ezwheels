@@ -1,4 +1,5 @@
 # Timing of the hospital robot. Read at launch by hospital_robot_bringup.
 navigation:
   progress_timeout_s: 10.0   # controller_server progress checker: movement_time_allowance
+  blockade_grace_s: 3.0      # BT: zo lang stilstaan en opnieuw proberen (2x) voordat hij 'geblokkeerd' meldt
   blockade_wait_s: 10.0      # BT blockade procedure: wait after clearing costmaps before checking for a free path

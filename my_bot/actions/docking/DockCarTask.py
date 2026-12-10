@@ -6,10 +6,7 @@ import os
 import threading
 import time
 
-from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import Point, PoseStamped, Twist
-from nav2_msgs.action import NavigateToPose
-from rclpy.action import ActionClient
+from geometry_msgs.msg import Point, Twist
 from rclpy.duration import Duration
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
@@ -24,7 +21,6 @@ from . import (
     stable_points, transform)
 from ..WaypointTaskServerBase import TaskResult, WaypointTaskServerBase
 
-APPROACH_M = 1.4          # Nav2 brengt het midden van de robot zover voor het kar-midden
 STAGE_M = 1.0             # daar precies op de as uitlijnen, dan recht naar binnen
 # Rest stuurt het rechtdoor naar binnen rijden bij (1 m tot de kar, convergeert in ~0,3 m).
 STAGE_TOL_Y, STAGE_TOL_TH = 0.02, math.radians(1.5)
@@ -36,7 +32,6 @@ STABLE_FRACTION = 0.3     # ... en alleen punten houden die in 30% ervan terugko
 SETTLE_S = 0.5            # na stoppen even wachten voor de eerste scan
 LANE_MARGIN = 0.02        # m: punten zo dicht bij de robot geven een waarschuwing
 LANE_BLOCK_POINTS = 5     # zoveel punten binnen de robotbreedte = obstakel: niet inrijden
-NAV_TIMEOUT_S = 180.0
 MAX_RANGE_M = 3.0
 LOOP_S = 0.05
 
@@ -57,7 +52,8 @@ class DockCarTask(WaypointTaskServerBase):
     midden onder de kar, yaw = rijrichting onder de kar. De robot rijdt erin vanaf de
     kant tegenover yaw.
 
-    1. Nav2 naar APPROACH_M voor de kar (grof: AMCL zit er decimeters naast).
+    1. Het waypoint met deze actie is de startplek: recht voor de kar, met de neus ernaartoe.
+       Er wordt niet eerst nog met Nav2 heen gereden: meten gebeurt waar hij staat.
     2. Stilstaan en de kar meten in een ROI rond de opgegeven plek (zie CartRoi): de vrije
        rijbaan, en links en rechts daarvan de voor- en achterwielen; het midden daartussen is
        de middellijn. Vanaf dan geldt de gemeten kar-pose (odom-frame), niet meer AMCL.
@@ -105,8 +101,6 @@ class DockCarTask(WaypointTaskServerBase):
         self._markers = node.create_publisher(
             MarkerArray, 'dock_cart/markers',
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
-        self._nav = ActionClient(node, NavigateToPose, 'navigate_to_pose',
-                                 callback_group=callback_group)
         self._set_attached = node.create_client(SetBool, 'cart/set_attached',
                                                 callback_group=callback_group)
         node.create_subscription(LaserScan, '/laser_1/scan_filtered', self._on_scan, 10,
@@ -136,8 +130,6 @@ class DockCarTask(WaypointTaskServerBase):
             return TaskResult(False, 'dock_cart heeft params x, y (en yaw) nodig: kar in map')
         self._cancelled = cancelled
         try:
-            feedback('naar de startpositie voor de kar')
-            self._navigate(compose(target, (-APPROACH_M, 0.0, 0.0)))
             feedback('kar zoeken')
             self._docking.publish(Bool(data=True))
             try:
@@ -265,27 +257,6 @@ class DockCarTask(WaypointTaskServerBase):
         return -distance - 0.05 <= x <= 0.05 and abs(y) <= 0.10 and abs(th) <= math.radians(10)
 
     # ── Stappen ───────────────────────────────────────────────────────────────
-
-    def _navigate(self, pose):
-        if not self._nav.wait_for_server(timeout_sec=5.0):
-            raise _Abort('Nav2 navigate_to_pose niet beschikbaar')
-        goal = NavigateToPose.Goal()
-        goal.pose = PoseStamped()
-        goal.pose.header.frame_id = 'map'
-        goal.pose.pose.position.x, goal.pose.pose.position.y = pose[0], pose[1]
-        goal.pose.pose.orientation.z = math.sin(pose[2] / 2)
-        goal.pose.pose.orientation.w = math.cos(pose[2] / 2)
-        handle = self._wait(self._nav.send_goal_async(goal), 10.0)
-        if not handle.accepted:
-            raise _Abort('Nav2 weigert het doel voor de kar')
-        result = handle.get_result_async()
-        try:
-            self._wait(result, NAV_TIMEOUT_S)
-        except _Abort:
-            handle.cancel_goal_async()
-            raise
-        if result.result().status != GoalStatus.STATUS_SUCCEEDED:
-            raise _Abort(f'Nav2 kwam niet bij de kar (status {result.result().status})')
 
     def _wait_for_operator(self, feedback, question):
         """Stilstaan tot de operator antwoordt via operator/confirm (std_srvs/SetBool):

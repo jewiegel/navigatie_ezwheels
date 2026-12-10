@@ -6,6 +6,9 @@ Met kar (cart/attached True, van de mode_manager na dock_cart) worden de lidarpu
 zien. Zonder kar gaat de scan ongewijzigd door. Voetafdruk, planner, controller en inflation
 met of zonder kar: ModeManagerNode (modes.yaml).
 
+Altijd: de scan voor Nav2 wordt bijgeknipt tot de kijkhoek fov_deg (rond de kijkrichting van de
+lidar). De veiligheid van EZ-Way (guard zones) en dock_cart houden de volle hoek.
+
 dock_cart kijkt zelf naar de ongefilterde scan: die moet de wielen juist zien.
 
 Interface:
@@ -17,6 +20,7 @@ Parameters (base_link, meter; standaard de kar uit de simulatie):
   cart_length, cart_width  buitenmaat kar                              (0.70, 0.845)
   cart_center_x            kar-midden t.o.v. base_link = -dock_cart.drive_in_extra (0.0)
   margin                   zover steken gedraaide zwenkwielen buiten de kar uit  (0.13)
+  fov_deg                  kijkhoek van de scan voor Nav2, graden          (360 = niet knippen)
 """
 import math
 
@@ -29,7 +33,7 @@ from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from cart_mode import CartGeometry, mask_scan
+from cart_mode import CartGeometry, fov_slice, mask_scan
 
 
 class CartModeNode(Node):
@@ -42,6 +46,7 @@ class CartModeNode(Node):
 
         self._cart = CartGeometry(param('cart_length', 0.70), param('cart_width', 0.845),
                                   param('cart_center_x', 0.0), param('margin', 0.13))
+        self._fov = math.radians(param('fov_deg', 360.0))
         self._attached = False
         self._sensor = {}   # frame_id -> pose van de lidar in base_link (vast, één keer opzoeken)
 
@@ -61,6 +66,13 @@ class CartModeNode(Node):
         self._attached = msg.data
 
     def _on_scan(self, scan: LaserScan):
+        i0, i1 = fov_slice(scan.angle_min, scan.angle_increment, len(scan.ranges), self._fov)
+        if (i0, i1) != (0, len(scan.ranges)):
+            scan.ranges = scan.ranges[i0:i1]
+            if len(scan.intensities):
+                scan.intensities = scan.intensities[i0:i1]
+            scan.angle_min += i0 * scan.angle_increment
+            scan.angle_max = scan.angle_min + (i1 - i0 - 1) * scan.angle_increment
         if self._attached:
             sensor = self._sensor_pose(scan.header.frame_id)
             if sensor is None:

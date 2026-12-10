@@ -41,6 +41,14 @@ def circle_footprint(radius: float, sides: int = 16) -> list[tuple[float, float]
             for i in range(sides)]
 
 
+def fov_slice(angle_min: float, angle_increment: float, n: int, fov: float) -> tuple[int, int]:
+    """Indexbereik [i0, i1) van de stralen binnen +-fov/2 rond de kijkrichting van de lidar (rad)."""
+    eps = 1e-9   # straal precies op de grens telt mee
+    i0 = max(0, math.ceil((-fov / 2 - angle_min) / angle_increment - eps))
+    i1 = min(n, math.floor((fov / 2 - angle_min) / angle_increment + eps) + 1)
+    return i0, i1
+
+
 def mask_scan(ranges, angle_min: float, angle_increment: float, sensor_pose,
               cart: CartGeometry) -> list[float]:
     """Stralen die op de kar vallen worden +inf ('geen echo', REP 117): AMCL en de costmaps
