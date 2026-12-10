@@ -71,6 +71,7 @@ def generate_launch_description():
             name='frontier_explorer', output='screen',
             parameters=[os.path.join(my_bot, 'config', 'frontier_explorer_params.yaml'),
                         {'use_sim_time': False, 'robot_base_frame': ROBOT_FRAME}]),
+        Node(package='my_bot', executable='PlanVizNode.py', name='plan_viz', output='screen'),
         Node(
             package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
             output='log', parameters=[{'port': 8765}],
