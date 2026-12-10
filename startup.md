@@ -97,7 +97,9 @@ foxglove_bridge. Geen drivers, lidar of robot_state_publisher. Klaar bij
 
 ### Beginpositie (altijd na het starten)
 
-AMCL begint op (0, 0) van de kaart. Staat de robot ergens anders: Foxglove 3D-panel →
+AMCL begint op de startpositie van de kaart: een regel `initial_pose: [x, y, yaw]` in de
+map-yaml (bv. `maps/Improvia_zolder.yaml`). Zonder die regel: `initial_pose` uit
+`config/nav2_params_robot.yaml`. Staat de robot ergens anders: Foxglove 3D-panel →
 **Publish → Pose estimate** (`/initialpose`): klik waar hij staat en sleep in de
 kijkrichting. Controleer dat de scan op de muren van de kaart valt.
 

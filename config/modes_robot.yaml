@@ -18,13 +18,15 @@ modes:
     controller: FollowPath
     goal_checker: general_goal_checker
     footprint: robot
-    inflation: [0.80, 3.0]    # als inflation_layer in nav2_params_robot.yaml
+    inflation: [0.40, 3.0]    # als inflation_layer in nav2_params_robot.yaml
     localization: AMCL
   kar:
     planner: CartPlanner          # toetst de hele voetafdruk
     controller: CartFollowPath    # MPPI, ook achteruit
     goal_checker: cart_goal_checker   # 0,35 m, eindrichting genegeerd
     footprint: cart
-    inflation: [1.0, 2.5]         # planner en MPPI houden meer afstand
+    # radius niet onder 0.86 (omschreven straal kar-voetafdruk): anders kunnen CartPlanner en
+    # MPPI niet snel toetsen. Dichter langs obstakels: cost_scaling_factor omhoog.
+    inflation: [0.90, 6.0]
     localization: AMCL
     preconditions: [cart_coupled]

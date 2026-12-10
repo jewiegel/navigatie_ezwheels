@@ -30,11 +30,13 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+import yaml
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from nav2_common.launch import RewrittenYaml
 
 # Echte kar en robot in meter, gedeeld door dock_cart, mode_manager en cart_mode.
 CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
@@ -47,6 +49,24 @@ def _include(package, launch_file, arguments):
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory(package), 'launch', launch_file)),
         launch_arguments=arguments.items())
+
+
+def _localization(context, params_file):
+    """AMCL op de kaart, met de startpositie van die kaart: 'initial_pose: [x, y, yaw]' in de
+    map-yaml (map_server negeert die regel). Zonder die regel: initial_pose uit params_file."""
+    with open(LaunchConfiguration('map').perform(context)) as f:
+        pose = yaml.safe_load(f).get('initial_pose')
+    if pose is not None:
+        if len(pose) != 3:
+            raise ValueError(f'initial_pose in de map-yaml moet [x, y, yaw] zijn, niet {pose}')
+        params_file = RewrittenYaml(source_file=params_file, convert_types=True, param_rewrites={
+            f'amcl.ros__parameters.initial_pose.{key}': str(float(value))
+            for key, value in zip(('x', 'y', 'yaw'), pose)})
+    return [_include('my_bot', 'localization_launch.py', {
+        'map': LaunchConfiguration('map'),
+        'params_file': params_file,
+        'use_sim_time': 'false',
+    })]
 
 
 def generate_launch_description():
@@ -75,11 +95,7 @@ def generate_launch_description():
             'hmi_start_route', default_value='bruh',
             description='Route started by the HMI start button (empty: button does nothing)'),
 
-        _include('my_bot', 'localization_launch.py', {
-            'map': LaunchConfiguration('map'),
-            'params_file': params_file,
-            'use_sim_time': 'false',
-        }),
+        OpaqueFunction(function=_localization, args=[params_file]),
         _include('hospital_robot_bringup', 'navigation.launch.py', {
             'params_file': params_file,
             'timing_file': LaunchConfiguration('timing_file'),
