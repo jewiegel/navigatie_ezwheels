@@ -148,7 +148,7 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   Beschikbaar: `wait` en `spin` (Nav2 behavior_server), `dock_cart` (zie hieronder).
   Nieuwe actie: een klasse op `WaypointTaskServerBase` in `my_bot/actions/`, toevoegen
   aan `tasks` in `my_bot/nodes/WaypointTaskNode.py` en de naam aan de lijst in
-  `register_tasks()` in `my_bot/nodes/MissionManagerNode.py`. De route gaat in stukken
+  `register_tasks()` in `my_bot/nodes/mission_manager/MissionManagerNode.py`. De route gaat in stukken
   naar Nav2, elk stuk eindigt op een waypoint met acties: daar stopt de robot.
 - **`dock_cart`** rijdt de robot nauwkeurig midden onder de kar. `params: {x, y, yaw}` is
   het midden van de kar in `map` (±10 cm en ±5° is genoeg), `yaw` de rijrichting van de
@@ -216,7 +216,7 @@ de resterende waypoints (`/remaining_waypoints`, van de BT) achter het pad, zoda
 een bocht **bij** een waypoint op tijd gemeld wordt. Logt elke verandering, bv.
 `bocht LINKS over 2.8 m (+90°); draait nu: geen`.
 
-**signal_manager** (`my_bot/signal_manager/`: sources → `RobotFacts` → actuators):
+**signal_manager** (`my_bot/nodes/signal_manager/`: sources → `RobotFacts` → actuators):
 
 | Uitgang | Waarde | Wanneer |
 |---|---|---|
@@ -227,7 +227,7 @@ een bocht **bij** een waypoint op tijd gemeld wordt. Logt elke verandering, bv.
 | | `enkel` | vertrek en aankomst (alleen bij `start_route`) |
 | | `dubbel` | `WAITING_OPERATOR` / `ERROR` |
 
-**hmi_bridge** (`my_bot/hmi_bridge/`) gebruikt dezelfde MQTT-topics als de oude bridge
+**hmi_bridge** (`my_bot/nodes/hmi_bridge/`) gebruikt dezelfde MQTT-topics als de oude bridge
 die op de HMI werkte:
 
 | Richting | MQTT-topic | Payload |
