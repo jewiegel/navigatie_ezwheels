@@ -152,7 +152,7 @@ controller_server:
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.25
       yaw_goal_tolerance: 0.25
-    cart_goal_checker:             # met kar (cart_mode kiest via goal_checker_selector)
+    cart_goal_checker:             # met kar (mode_manager kiest via goal_checker_selector)
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.35
@@ -199,7 +199,7 @@ controller_server:
       RotateToGoal.scale: 32.0
       RotateToGoal.slowing_factor: 5.0
       RotateToGoal.lookahead_time: -1.0
-    CartFollowPath:                # met kar (cart_mode kiest via controller_selector): MPPI kiest zelf een vrije
+    CartFollowPath:                # met kar (mode_manager kiest via controller_selector): MPPI kiest zelf een vrije
       # baan (hele voetafdruk) en volgt ook achteruit-stukken van CartPlanner; RPP stopte alleen.
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
@@ -251,8 +251,8 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      # 16-hoek om straal 0.35 (= cart_mode zonder kar), geen robot_radius: met robot_radius toetsen
-      # Smac en RPP alleen het middelpunt, ook als cart_mode de karvoetafdruk publiceert.
+      # 16-hoek om straal 0.35 (= mode_manager zonder kar), geen robot_radius: met robot_radius toetsen
+      # Smac en RPP alleen het middelpunt, ook als mode_manager de karvoetafdruk publiceert.
       footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
@@ -292,8 +292,8 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: True
-      # 16-hoek om straal 0.35 (= cart_mode zonder kar), geen robot_radius: met robot_radius toetsen
-      # Smac en RPP alleen het middelpunt, ook als cart_mode de karvoetafdruk publiceert.
+      # 16-hoek om straal 0.35 (= mode_manager zonder kar), geen robot_radius: met robot_radius toetsen
+      # Smac en RPP alleen het middelpunt, ook als mode_manager de karvoetafdruk publiceert.
       footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
       resolution: 0.05
       track_unknown_space: true
@@ -346,7 +346,7 @@ planner_server:
       tolerance: 0.5
       use_astar: false
       allow_unknown: true
-    CartPlanner:                   # met kar (cart_mode kiest via planner_selector): toetst de hele voetafdruk
+    CartPlanner:                   # met kar (mode_manager kiest via planner_selector): toetst de hele voetafdruk
       # State Lattice met diff-primitieven: bogen van 1 m en op de plek draaien (de robot onder de kar kan
       # dat); Hybrid-A* (automodel) kon niet rechtzetten voor een krap gat.
       plugin: "nav2_smac_planner/SmacPlannerLattice"
@@ -446,7 +446,7 @@ collision_monitor:
     stop_pub_timeout: 2.0
     polygons: ["FootprintApproach"]
     # Rekent de huidige snelheid vooruit met de voetafdruk van de local costmap (met kar de kar
-    # erbij, zie CartModeNode) en remt zo af dat er time_before_collision overblijft; ook achteruit.
+    # erbij, zie ModeManagerNode) en remt zo af dat er time_before_collision overblijft; ook achteruit.
     FootprintApproach:
       type: "polygon"
       action_type: "approach"

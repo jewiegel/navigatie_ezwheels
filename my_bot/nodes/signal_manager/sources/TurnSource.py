@@ -2,8 +2,8 @@
 
 from typing import Optional
 
-from my_bot.nodes.signal_manager.RobotFacts import RobotFacts, TurnDirection
-from my_bot.nodes.signal_manager.sources.SignalSource import SignalSource
+from signal_manager.RobotFacts import RobotFacts, TurnDirection
+from signal_manager.sources.SignalSource import SignalSource
 
 
 class TurnSource(SignalSource):

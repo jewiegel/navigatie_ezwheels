@@ -25,7 +25,7 @@
   overgenomen) en volg tot het bereikt is; bij een blokkade dezelfde procedure.
   Gebruikt door RViz **2D Goal Pose** en de waypoint_follower.
 - **Rijden met kar** (beide bomen): `PlannerSelector` leest `planner_selector`, waarop
-  `cart_mode` `GridBased` (NavFn, zonder kar) of `CartPlanner` (Smac State Lattice, diff-primitieven: bogen van 1 m en
+  `mode_manager` (modes.yaml) `GridBased` (NavFn, zonder kar) of `CartPlanner` (Smac State Lattice, diff-primitieven: bogen van 1 m en
   op de plek draaien, toetst de hele voetafdruk van robot + kar, mag ook achteruit) zet; `ControllerSelector` leest zo
   `controller_selector` (`FollowPath` = DWB, of `CartFollowPath` = MPPI, ook achteruit) en
   `GoalCheckerSelector` `goal_checker_selector` (met kar `cart_goal_checker`: 0,35 m, eindrichting genegeerd, dus niet bijdraaien). Vindt `CartPlanner` geen pad (gat smaller dan de voetafdruk), dan volgt de

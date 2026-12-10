@@ -1,0 +1,30 @@
+# Navigatiemodi voor de mode_manager (ModeManagerNode), echte robot. Simulatie: modes.yaml.
+# Wisselen: ros2 service call /set_mode my_bot_interfaces/srv/SetMode "{mode: kar}"
+# planner/controller/goal_checker: namen uit planner_plugins, controller_plugins en
+# goal_checker_plugins in nav2_params_robot.yaml. footprint: robot (cirkel van robot_radius) of cart
+# (rechthoek om robot en kar; maten zijn parameters van mode_manager in de launch).
+# inflation: [radius, cost_scaling_factor] van beide costmaps.
+# preconditions: cart_coupled = alleen met gekoppelde kar.
+
+default_mode: normaal   # bij het starten en na loskoppelen (cart/set_attached false)
+cart_mode: kar          # na koppelen (cart/set_attached true, door dock_cart)
+
+localization_nodes:     # lifecycle-nodes per soort lokalisatie
+  AMCL: [amcl]
+
+modes:
+  normaal:
+    planner: GridBased
+    controller: FollowPath
+    goal_checker: general_goal_checker
+    footprint: robot
+    inflation: [0.80, 3.0]    # als inflation_layer in nav2_params_robot.yaml
+    localization: AMCL
+  kar:
+    planner: CartPlanner          # toetst de hele voetafdruk
+    controller: CartFollowPath    # MPPI, ook achteruit
+    goal_checker: cart_goal_checker   # 0,35 m, eindrichting genegeerd
+    footprint: cart
+    inflation: [1.0, 2.5]         # planner en MPPI houden meer afstand
+    localization: AMCL
+    preconditions: [cart_coupled]

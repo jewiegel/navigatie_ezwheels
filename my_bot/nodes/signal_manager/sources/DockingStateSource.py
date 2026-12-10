@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-from my_bot.nodes.signal_manager.RobotFacts import RobotFacts
-from my_bot.nodes.signal_manager.sources.SignalSource import SignalSource
+from signal_manager.RobotFacts import RobotFacts
+from signal_manager.sources.SignalSource import SignalSource
 
 
 class DockingStateSource(SignalSource):

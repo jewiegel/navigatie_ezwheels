@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from my_bot.nodes.signal_manager.RobotFacts import RobotFacts
+from signal_manager.RobotFacts import RobotFacts
 
 
 class Actuator(ABC):

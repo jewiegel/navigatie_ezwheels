@@ -26,7 +26,7 @@
             <Sequence name="DriveToNextWaypoint">
               <GetNextWaypoint goals="{goals}" goal="{goal}"/>
               <PipelineSequence name="NavigateWithReplanning">
-                <!-- Zonder kar GridBased (NavFn) + FollowPath (DWB); met kar CartPlanner (Smac) + CartFollowPath (MPPI, ook achteruit) + ruimere doelmarge: cart_mode kiest. -->
+                <!-- Zonder kar GridBased (NavFn) + FollowPath (DWB); met kar CartPlanner (Smac) + CartFollowPath (MPPI, ook achteruit) + ruimere doelmarge: mode_manager kiest (modes.yaml). -->
                 <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
                 <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
                 <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="goal_checker_selector"/>

@@ -48,7 +48,7 @@ def generate_launch_description():
     gazebo = IncludeLaunchDescription(
                 PythonLaunchDescriptionSource([os.path.join(
                     get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')]),
-                    launch_arguments={'gz_args': ['-r ', PathJoinSubstitution([
+                    launch_arguments={'gz_args': ['-r ', PythonExpression(["'' if '", LaunchConfiguration('gui'), "'.lower() == 'true' else '-s '"]), PathJoinSubstitution([
                     get_package_share_directory('my_bot'), 'worlds', LaunchConfiguration('world')])]
                 }.items(),
              )
@@ -88,6 +88,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('world', default_value='ziekenhuis_merged.sdf',
                               description='Wereldbestand in my_bot/worlds'),
+        DeclareLaunchArgument('gui', default_value='true',
+                              description='false: Gazebo zonder venster (alleen de server, scheelt veel CPU)'),
         # Startpose per wereld; overschrijfbaar met x:= y:= yaw:=.
         *[DeclareLaunchArgument(arg, default_value=PythonExpression([
             "'", hospital, "' if '", LaunchConfiguration('world'), "'.startswith('hospital_aws') else '0.0'"]))

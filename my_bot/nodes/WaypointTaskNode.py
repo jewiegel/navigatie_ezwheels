@@ -10,9 +10,11 @@ Interface:
           gebruikt: navigate_to_pose (Nav2), /laser_1/scan_filtered, tf, pub cmd_vel (rechtstreeks:
           de collision_monitor zou de kar-wielen als obstakel zien)
           pub docking/active (std_msgs/Bool, transient_local): True tijdens het koppelen
-          client cart/set_attached (std_srvs/SetBool, CartModeNode): True na gelukt docken
+          client cart/set_attached (std_srvs/SetBool, ModeManagerNode): True na gelukt docken
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
+  action  undock_cart  (idem)  kar loskoppelen (cart/set_attached False) en recht achteruit
+          eronder uit (standaard 1 m, params distance); alleen als cart/attached True is
 
 Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   cart_length, cart_width  buitenmaat van de kar (ROI)                       (0.70, 0.845)
@@ -31,7 +33,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 
-from actions.docking.DockCarTask import DockCarTask
+from actions.docking.DockCarTask import DockCarTask, UndockCarTask
 from my_bot_interfaces.action import WaypointTask
 
 
@@ -41,7 +43,8 @@ class WaypointTaskNode(Node):
         super().__init__('waypoint_tasks')
         # Reentrant: een actie wacht op scans, tf en Nav2 terwijl hij zelf nog loopt.
         cb = ReentrantCallbackGroup()
-        tasks = [DockCarTask(self, cb)]
+        dock = DockCarTask(self, cb)
+        tasks = [dock, UndockCarTask(dock)]
         self._servers = [
             ActionServer(self, WaypointTask, task.task_name,
                          execute_callback=lambda handle, task=task: self._execute(task, handle),

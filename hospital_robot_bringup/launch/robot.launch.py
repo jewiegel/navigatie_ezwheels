@@ -17,7 +17,7 @@ Real robot: hospital navigation stack without Gazebo and RViz.
 
 Starts AMCL on the given map, Nav2 with the hospital behavior trees
 (navigation.launch.py, config/nav2_params_robot.yaml), the route_manager, the
-MissionManagerNode, the turn_detector, the signal_manager, the cart_mode node and optionally the HMI bridge
+MissionManagerNode, the turn_detector, the signal_manager, the mode_manager and cart_mode nodes and optionally the HMI bridge
 and the foxglove_bridge.
 
 Expects the robot platform (EZ-Wheel / EZ-Way) to provide the hardware side:
@@ -36,7 +36,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# Echte kar en robot in meter, gedeeld door dock_cart en cart_mode.
+# Echte kar en robot in meter, gedeeld door dock_cart, mode_manager en cart_mode.
 CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
 CART_WIDTH = 0.860      # buitenmaat kar dwars
 DRIVE_IN_EXTRA = 0.30   # gedockt: base_link zoveel voorbij het kar-midden
@@ -114,16 +114,25 @@ def generate_launch_description():
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
             }]),
         Node(
+            package='my_bot', executable='ModeManagerNode.py', name='mode_manager', output='screen',
+            # Navigatiemodus (normaal / kar) uit modes_robot.yaml. Uitleg: ModeManagerNode.py.
+            parameters=[{
+                'modes_file': os.path.join(
+                    get_package_share_directory('my_bot'), 'config', 'modes_robot.yaml'),
+                'cart_length': CART_LENGTH,
+                'cart_width': CART_WIDTH,
+                'cart_center_x': -DRIVE_IN_EXTRA,
+                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
+                'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
+            }]),
+        Node(
             package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
-            # Met kar: grotere voetafdruk en kar-wielen uit de scan voor Nav2. Uitleg: CartModeNode.py.
+            # Met kar: kar-wielen uit de scan voor Nav2. Uitleg: CartModeNode.py.
             parameters=[{
                 'cart_length': CART_LENGTH,
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
-                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
-                'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
-                'inflation': [0.80, 3.0],   # beide costmaps, nav2_params_robot.yaml
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

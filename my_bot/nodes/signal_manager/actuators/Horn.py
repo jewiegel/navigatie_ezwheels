@@ -4,8 +4,8 @@ from dataclasses import replace
 from enum import Enum
 from typing import Optional
 
-from my_bot.nodes.signal_manager.RobotFacts import CollisionAction, RobotFacts, RobotMode
-from my_bot.nodes.signal_manager.actuators.Actuator import Actuator
+from signal_manager.RobotFacts import CollisionAction, RobotFacts, RobotMode
+from signal_manager.actuators.Actuator import Actuator
 
 
 class HornPattern(Enum):

@@ -2,7 +2,7 @@
 
 from std_msgs.msg import String
 
-from my_bot.nodes.hmi_bridge.outputs.MqttOutput import MqttOutput, bit
+from hmi_bridge.outputs.MqttOutput import MqttOutput, bit
 
 TOPIC_LEFT = 'robot/outputs/lamp_links'
 TOPIC_RIGHT = 'robot/outputs/lamp_rechts'

@@ -2,7 +2,7 @@
 
 from my_bot_interfaces.srv import StartRoute
 
-from my_bot.nodes.hmi_bridge.inputs.MqttInput import MqttInput, pressed
+from hmi_bridge.inputs.MqttInput import MqttInput, pressed
 
 
 class StartButtonInput(MqttInput):

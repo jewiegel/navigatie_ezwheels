@@ -11,6 +11,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "action/WaypointTask.action"
   "srv/GetRoute.srv"
   "srv/SaveRoute.srv"
+  "srv/SetMode.srv"
   "srv/StartRoute.srv"
 )
 

@@ -35,7 +35,7 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
 from my_bot_interfaces.msg import Turn
-from my_bot.nodes.turn_detection import LEFT, NONE, RIGHT, extend_with_route, find_turn, turning_direction
+from turn_detection import LEFT, NONE, RIGHT, extend_with_route, find_turn, turning_direction
 
 NAMES = {NONE: 'geen', LEFT: 'LINKS', RIGHT: 'RECHTS'}
 

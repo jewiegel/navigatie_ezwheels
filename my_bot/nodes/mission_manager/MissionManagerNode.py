@@ -32,13 +32,13 @@ from std_srvs.srv import Trigger
 from my_bot_interfaces.action import WaypointTask
 from my_bot_interfaces.srv import StartRoute
 from mission_manager import MissionEvent, MissionStateMachine
-from my_bot.nodes.mission_manager.RouteServiceClient import RouteServiceClient
-from my_bot.nodes.mission_manager.TaskRegistry import TaskRegistry
+from mission_manager.RouteServiceClient import RouteServiceClient
+from mission_manager.TaskRegistry import TaskRegistry
 from mission_manager.enums import MissionKind
 from mission_manager.ports import MissionPorts
-from my_bot.nodes.mission_manager.ports.Nav2ActionClient import Nav2ActionClient
-from my_bot.nodes.mission_manager.ports.Ros2Notifier import Ros2Notifier
-from my_bot.nodes.mission_manager.ports.Ros2TaskExecutor import Ros2TaskExecutor
+from mission_manager.ports.Nav2ActionClient import Nav2ActionClient
+from mission_manager.ports.Ros2Notifier import Ros2Notifier
+from mission_manager.ports.Ros2TaskExecutor import Ros2TaskExecutor
 
 BT_STATES = {'BLOCKED': MissionKind.BT_BLOCKED, 'DRIVING': MissionKind.BT_DRIVING}
 
@@ -56,7 +56,7 @@ def register_tasks(registry: TaskRegistry) -> None:
     registry.register('spin', Spin, 'spin', lambda p: Spin.Goal(
         target_yaw=float(p.get('angle', 2 * math.pi)), time_allowance=_duration(30.0)))
     # Eigen acties (WaypointTaskNode): params gaan ongewijzigd mee als JSON.
-    for name in ('dock_cart',):
+    for name in ('dock_cart', 'undock_cart'):
         registry.register(name, WaypointTask, name,
                           lambda p: WaypointTask.Goal(params_json=json.dumps(p)))
 

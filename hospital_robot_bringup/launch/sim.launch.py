@@ -38,24 +38,28 @@ CART_POSE = (6.0, 6.6, 0.0)   # vaste plek van de kar (map = Gazebo-wereld), in 
 
 
 def _cart(context):
-    """Kar en cart_mode.
+    """Kar, mode_manager en cart_mode.
 
     with_cart:=true: de kar zit vanaf de start vast aan de robot (meerijdende_kar.xacro in
-    het robotmodel, zonder natuurkunde) en cart_mode begint gekoppeld.
+    het robotmodel, zonder natuurkunde) en mode_manager begint gekoppeld (modus kar).
     Anders staat de kar los op CART_POSE (kar_docken); na dock_cart neemt de robot hem mee
     via de DetachableJoint, aangestuurd door sim_cart_coupler."""
     with_cart = context.launch_configurations['with_cart'].lower() == 'true'
-    cart_mode = Node(
-        package='my_bot', executable='CartModeNode.py', name='cart_mode',
-        output='screen', parameters=[{
-            'use_sim_time': True, 'attached': with_cart,
-            'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
-            'inflation': [0.55, 3.0],   # inflation_layer van beide costmaps in nav2_params.yaml
-        }])
+    cart_mode = [
+        Node(
+            package='my_bot', executable='ModeManagerNode.py', name='mode_manager',
+            output='screen', parameters=[{
+                'use_sim_time': True, 'attached': with_cart,
+                'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
+                # modes_file: standaard config/modes.yaml (inflation als in nav2_params.yaml)
+            }]),
+        Node(
+            package='my_bot', executable='CartModeNode.py', name='cart_mode',
+            output='screen', parameters=[{'use_sim_time': True}]),
+    ]
     if with_cart:
-        return [cart_mode]
-    return [
-        cart_mode,
+        return cart_mode
+    return cart_mode + [
         Node(
             package='ros_gz_sim', executable='create', output='log',
             arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),

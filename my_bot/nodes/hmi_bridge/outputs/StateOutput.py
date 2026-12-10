@@ -3,7 +3,7 @@
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
-from my_bot.nodes.hmi_bridge.outputs.MqttOutput import MqttOutput, bit
+from hmi_bridge.outputs.MqttOutput import MqttOutput, bit
 
 TOPIC_STATE = 'robot/patrol_state'
 TOPIC_STATE_ID = 'robot/outputs/state_id'

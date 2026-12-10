@@ -4,7 +4,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from my_bot.nodes.hmi_bridge.inputs.MqttInput import MqttInput, pressed
+from hmi_bridge.inputs.MqttInput import MqttInput, pressed
 
 TOPIC_AMR_REQUEST = 'amr_manager/request'
 

@@ -77,6 +77,7 @@ horen bij de kale wereld; in het AWS-ziekenhuis kloppen die coördinaten niet.
 | `routes_file` | `/ros2_ws/src/navigatie_ezwheels/config/routes.yaml` (in git, geen build nodig) |
 | `timing_file` | `share/hospital_robot_bringup/config/timing.yaml` |
 | `foxglove` | `true` |
+| `gui` | `true`; `false` = Gazebo zonder venster (scheelt ~70% van een core; meekijken via RViz of Foxglove) |
 
 De lidar zit in de simulatie op wielhoogte (16,5 cm, blikveld ±100°), zoals op de echte
 robot. De simulatie gebruikt dezelfde topics als de robot (`/laser_1/scan_filtered`, `/odom`,
@@ -145,7 +146,7 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     - {type: wait, params: {seconds: 3}}
     - {type: spin, params: {angle: 6.283}, max_retries: 0}
   ```
-  Beschikbaar: `wait` en `spin` (Nav2 behavior_server), `dock_cart` (zie hieronder).
+  Beschikbaar: `wait` en `spin` (Nav2 behavior_server), `dock_cart` en `undock_cart` (zie hieronder).
   Nieuwe actie: een klasse op `WaypointTaskServerBase` in `my_bot/actions/`, toevoegen
   aan `tasks` in `my_bot/nodes/WaypointTaskNode.py` en de naam aan de lijst in
   `register_tasks()` in `my_bot/nodes/mission_manager/MissionManagerNode.py`. De route gaat in stukken
@@ -184,6 +185,22 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
+- **`undock_cart`** koppelt de kar los (`cart/set_attached false`: modus `normaal`, in Gazebo
+  laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
+  waar `dock_cart` uitlijnde. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er
+  geen kar gekoppeld is, behalve na een onderbroken `undock_cart` (geannuleerd): dan maakt hij
+  het achteruitrijden af, zolang de robot nog op die lijn staat. Achteruit kijkt de lidar niet: de plek achter de robot moet vrij zijn.
+  Gevarenlichten staan aan tijdens het loskoppelen. Los proberen:
+  ```bash
+  ros2 action send_goal /undock_cart my_bot_interfaces/action/WaypointTask '{params_json: "{}"}' --feedback
+  ```
+- **Navigatiemodus** (mode_manager): na `dock_cart` staat hij vanzelf op `kar`. Met de hand:
+  ```bash
+  ros2 service call /set_mode my_bot_interfaces/srv/SetMode "{mode: normaal}"
+  ros2 topic echo /mode --qos-durability transient_local
+  ```
+  `kar` weigert zonder gekoppelde kar. Een modus toevoegen of aanpassen: `config/modes.yaml`
+  (geen build nodig als je `modes_file` naar de source tree laat wijzen, anders `my_bot` bouwen).
 - Waypoints minstens ~0,6 m van muren; anders blijft de robot op "geblokkeerd" staan.
 - **Laat de pijl naar het volgende waypoint wijzen.** Anders draait de robot op het
   waypoint eerst om zijn as, en knippert hij even naar die kant.
@@ -206,7 +223,9 @@ Alle nodes starten mee met `sim.launch.py`, behalve de hmi_bridge (alleen `robot
 | `mission_manager` | route naar Nav2, waypoint-acties, missietoestand | `start_route`, `cancel_mission`, `mission_status` |
 | `turn_detector` | komende bocht en draaien | `turn`, `turn_markers` (RViz/Foxglove) |
 | `signal_manager` | knipperlichten en buzzer | `indicators`, `buzzer_pattern` |
-| `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`) | `dock_cart`, `cmd_vel` |
+| `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`, `undock_cart`) | `dock_cart`, `undock_cart`, `cmd_vel` |
+| `mode_manager` | navigatiemodus (`config/modes.yaml`, robot: `modes_robot.yaml`): planner, controller, goal checker, voetafdruk, inflation en lokalisatie in één keer; kar-modus alleen met gekoppelde kar. `dock_cart` koppelt via `cart/set_attached` | `set_mode`, `cart/set_attached`, `mode`, `cart/attached` |
+| `cart_mode` | met kar: de kar-wielen uit de scan voor AMCL en de costmaps | `/laser_1/scan_filtered` → `/laser_1/scan_nav` |
 | `collision_monitor` (Nav2) | laatste schakel voor de aandrijving: remt af/stopt als de voetafdruk (met kar de kar erbij) binnen 1,2 s iets in de scan raakt, ook achteruit | `cmd_vel_in` → `cmd_vel`, `collision_monitor_state` |
 | `hmi_bridge` | MQTT naar de HMI | zie hieronder |
 
