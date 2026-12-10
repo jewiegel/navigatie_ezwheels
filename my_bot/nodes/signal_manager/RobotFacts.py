@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from enum import Enum, IntEnum
 
-from mission_manager.enums.MissionState import MissionState as RobotMode
+from my_bot.nodes.mission_manager.enums.MissionState import MissionState as RobotMode
 
 
 class TurnDirection(IntEnum):

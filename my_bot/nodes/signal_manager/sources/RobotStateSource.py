@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-from signal_manager.RobotFacts import RobotFacts, RobotMode
-from signal_manager.sources.SignalSource import SignalSource
+from my_bot.nodes.signal_manager.RobotFacts import RobotFacts, RobotMode
+from my_bot.nodes.signal_manager.sources.SignalSource import SignalSource
 
 
 class RobotStateSource(SignalSource):

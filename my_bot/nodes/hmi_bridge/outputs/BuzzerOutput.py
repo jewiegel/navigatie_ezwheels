@@ -2,8 +2,8 @@
 
 from std_msgs.msg import String
 
-from hmi_bridge.BuzzerPlayer import BuzzerPlayer
-from hmi_bridge.outputs.MqttOutput import MqttOutput, bit
+from my_bot.nodes.hmi_bridge.BuzzerPlayer import BuzzerPlayer
+from my_bot.nodes.hmi_bridge.outputs.MqttOutput import MqttOutput, bit
 
 TOPIC = 'robot/outputs/buzzer'
 

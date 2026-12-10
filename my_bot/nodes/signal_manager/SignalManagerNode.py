@@ -26,13 +26,13 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
 from my_bot_interfaces.msg import Turn
-from signal_manager.RobotFacts import RobotFacts
-from signal_manager.actuators.Blinkers import Blinkers
-from signal_manager.actuators.Horn import Horn
-from signal_manager.sources.CollisionStateSource import CollisionStateSource
-from signal_manager.sources.DockingStateSource import DockingStateSource
-from signal_manager.sources.RobotStateSource import RobotStateSource
-from signal_manager.sources.TurnSource import TurnSource
+from my_bot.nodes.signal_manager.RobotFacts import RobotFacts
+from my_bot.nodes.signal_manager.actuators.Blinkers import Blinkers
+from my_bot.nodes.signal_manager.actuators.Horn import Horn
+from my_bot.nodes.signal_manager.sources.CollisionStateSource import CollisionStateSource
+from my_bot.nodes.signal_manager.sources.DockingStateSource import DockingStateSource
+from my_bot.nodes.signal_manager.sources.RobotStateSource import RobotStateSource
+from my_bot.nodes.signal_manager.sources.TurnSource import TurnSource
 
 
 class SignalManagerNode(Node):

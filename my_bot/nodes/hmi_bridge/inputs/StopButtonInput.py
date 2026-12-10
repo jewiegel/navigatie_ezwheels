@@ -2,7 +2,7 @@
 
 from std_srvs.srv import Trigger
 
-from hmi_bridge.inputs.MqttInput import MqttInput, pressed
+from my_bot.nodes.hmi_bridge.inputs.MqttInput import MqttInput, pressed
 
 
 class StopButtonInput(MqttInput):

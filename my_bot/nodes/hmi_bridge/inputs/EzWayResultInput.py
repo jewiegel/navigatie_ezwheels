@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-from hmi_bridge.inputs.MqttInput import MqttInput
+from my_bot.nodes.hmi_bridge.inputs.MqttInput import MqttInput
 
 
 class EzWayResultInput(MqttInput):

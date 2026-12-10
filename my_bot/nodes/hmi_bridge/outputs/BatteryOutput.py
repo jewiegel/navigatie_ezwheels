@@ -4,7 +4,7 @@ import math
 
 from sensor_msgs.msg import BatteryState
 
-from hmi_bridge.outputs.MqttOutput import MqttOutput
+from my_bot.nodes.hmi_bridge.outputs.MqttOutput import MqttOutput
 
 TOPIC = 'robot/outputs/batterij'
 

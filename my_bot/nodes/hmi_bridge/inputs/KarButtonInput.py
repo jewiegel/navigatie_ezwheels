@@ -8,7 +8,7 @@ from rclpy.parameter import parameter_value_to_python
 from rclpy.parameter_client import AsyncParameterClient
 from std_msgs.msg import String
 
-from hmi_bridge.inputs.MqttInput import MqttInput, pressed
+from my_bot.nodes.hmi_bridge.inputs.MqttInput import MqttInput, pressed
 
 
 class KarButtonInput(MqttInput):

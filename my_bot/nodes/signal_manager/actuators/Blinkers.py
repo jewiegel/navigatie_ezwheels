@@ -3,8 +3,8 @@
 from enum import Enum
 from typing import Optional
 
-from signal_manager.RobotFacts import CollisionAction, RobotFacts, RobotMode, TurnDirection
-from signal_manager.actuators.Actuator import Actuator
+from my_bot.nodes.signal_manager.RobotFacts import CollisionAction, RobotFacts, RobotMode, TurnDirection
+from my_bot.nodes.signal_manager.actuators.Actuator import Actuator
 
 
 class BlinkerState(Enum):

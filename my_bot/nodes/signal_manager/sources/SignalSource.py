@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from signal_manager.RobotFacts import RobotFacts
+from my_bot.nodes.signal_manager.RobotFacts import RobotFacts
 
 
 class SignalSource(ABC):
