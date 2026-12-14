@@ -53,7 +53,8 @@ def generate_launch_description():
                 }.items(),
              )
     
-    twist_mux_params = os.path.join(package_name, 'config', 'twist_mux.yaml')
+    twist_mux_params = os.path.join(
+        get_package_share_directory(package_name), 'config', 'twist_mux.yaml')
     twist_mux = Node(
         package='twist_mux',
         executable='twist_mux',
