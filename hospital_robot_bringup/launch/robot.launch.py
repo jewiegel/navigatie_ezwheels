@@ -176,6 +176,7 @@ def generate_launch_description():
             condition=IfCondition(LaunchConfiguration('hmi'))),
         Node(
             package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
-            output='log', parameters=[{'port': 8765}],
+            # include_hidden: feedback van dock_cart/undock_cart (Foxglove-tabblad Klink)
+            output='log', parameters=[{'port': 8765, 'include_hidden': True}],
             condition=IfCondition(LaunchConfiguration('foxglove'))),
     ])

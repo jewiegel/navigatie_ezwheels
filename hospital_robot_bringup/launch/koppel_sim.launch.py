@@ -5,6 +5,8 @@ recht voor de kar op (6,0; 6,6), en alles voor dock_cart / undock_cart met de kl
 coupler (CouplerNode, zoals op de robot), sim_coupler_hardware (speelt de microcontroller
 met sensor en servo) en waypoint_tasks. map -> odom is vast (map = wereld): geen AMCL nodig.
 
+Meekijken: Foxglove → ws://localhost:8765, layout config/foxglove_layout.json, tabblad Klink.
+
 mode_manager en de operator ontbreken: test/koppel_scenario.py speelt die, of doe het met de
 hand (zie StartenSImulatie.md, 'Klink').
 
@@ -16,6 +18,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -34,6 +37,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('gui', default_value='true',
                               description='false: Gazebo zonder venster'),
+        DeclareLaunchArgument('foxglove', default_value='true',
+                              description='foxglove_bridge op poort 8765 (layout: tabblad Klink)'),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(my_bot, 'launch', 'launch_sim.launch.py')),
             launch_arguments={'gui': LaunchConfiguration('gui'),
@@ -54,4 +59,9 @@ def generate_launch_description():
         node('CouplerNode.py', 'coupler'),
         node('SimCouplerHardwareNode.py', 'sim_coupler_hardware'),
         node('WaypointTaskNode.py', 'waypoint_tasks'),
+        # include_hidden: de feedback van dock_cart/undock_cart (welke stap) staat op verborgen
+        # action-topics.
+        Node(package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
+             output='log', parameters=[{'port': 8765, 'use_sim_time': True, 'include_hidden': True}],
+             condition=IfCondition(LaunchConfiguration('foxglove'))),
     ])

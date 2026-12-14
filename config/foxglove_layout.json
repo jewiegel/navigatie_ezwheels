@@ -96,6 +96,72 @@
           }
         },
         {
+          "title": "Klink",
+          "layout": {
+            "direction": "row",
+            "splitPercentage": 55,
+            "first": {
+              "direction": "column",
+              "splitPercentage": 65,
+              "first": "3D!klink",
+              "second": {
+                "direction": "row",
+                "first": "RawMessages!dock_feedback",
+                "second": "RawMessages!undock_feedback"
+              }
+            },
+            "second": {
+              "direction": "column",
+              "splitPercentage": 22,
+              "first": {
+                "direction": "column",
+                "first": {
+                  "direction": "row",
+                  "first": "Indicator!klink_state",
+                  "second": "Indicator!klink_bolt"
+                },
+                "second": {
+                  "direction": "row",
+                  "first": "Indicator!klink_gazebo",
+                  "second": {
+                    "direction": "row",
+                    "first": "Indicator!klink_attached",
+                    "second": "Indicator!klink_docking"
+                  }
+                }
+              },
+              "second": {
+                "direction": "column",
+                "splitPercentage": 32,
+                "first": "StateTransitions!klink",
+                "second": {
+                  "direction": "column",
+                  "splitPercentage": 45,
+                  "first": "Plot!servo",
+                  "second": {
+                    "direction": "column",
+                    "splitPercentage": 40,
+                    "first": {
+                      "direction": "row",
+                      "first": {
+                        "direction": "column",
+                        "first": "CallService!klink_dicht",
+                        "second": "CallService!klink_open"
+                      },
+                      "second": {
+                        "direction": "column",
+                        "first": "CallService!operator_ok",
+                        "second": "CallService!operator_nok"
+                      }
+                    },
+                    "second": "RosOut!klink"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
           "title": "Log",
           "layout": "RosOut!log"
         }
@@ -314,6 +380,291 @@
       "buttonText": "Kar zit eronder (forceren)"
     },
 
+    "3D!klink": {
+      "cameraState": {
+        "perspective": false,
+        "distance": 4,
+        "phi": 0,
+        "thetaOffset": 0,
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "followMode": "follow-position",
+      "followTf": "base_link",
+      "scene": {},
+      "transforms": {},
+      "layers": {
+        "grid": {
+          "visible": true,
+          "layerId": "foxglove.Grid",
+          "size": 10,
+          "divisions": 20
+        }
+      },
+      "topics": {
+        "/map": {
+          "visible": true,
+          "colorMode": "map",
+          "alpha": 0.4
+        },
+        "/laser_1/scan_filtered": {
+          "visible": true,
+          "colorMode": "flat",
+          "flatColor": "#ff3b30ff",
+          "pointSize": 4
+        },
+        "/laser_1/scan_nav": {
+          "visible": true,
+          "colorMode": "flat",
+          "flatColor": "#34c759ff",
+          "pointSize": 6
+        },
+        "/local_costmap/published_footprint": {
+          "visible": true,
+          "color": "#ff00ffff"
+        },
+        "/dock_cart/markers": {
+          "visible": true
+        }
+      },
+      "publish": {
+        "type": "pose_estimate",
+        "poseTopic": "/goal_pose",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {}
+    },
+    "Indicator!klink_state": {
+      "path": "/coupler/state.data",
+      "style": "background",
+      "fallbackColor": "#ff3b30",
+      "fallbackLabel": "Fout / geen bericht",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "onbekend",
+          "color": "#8e8e93",
+          "label": "Klink: onbekend"
+        },
+        {
+          "operator": "=",
+          "rawValue": "open",
+          "color": "#0a84ff",
+          "label": "Klink open"
+        },
+        {
+          "operator": "=",
+          "rawValue": "sluiten",
+          "color": "#ffcc00",
+          "label": "Klink sluit..."
+        },
+        {
+          "operator": "=",
+          "rawValue": "openen",
+          "color": "#ffcc00",
+          "label": "Klink opent..."
+        },
+        {
+          "operator": "=",
+          "rawValue": "vergrendeld",
+          "color": "#34c759",
+          "label": "Klink VERGRENDELD"
+        }
+      ]
+    },
+    "Indicator!klink_bolt": {
+      "path": "/coupler/bolt_detected.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Geen bout",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#34c759",
+          "label": "Koppelbout gedetecteerd"
+        }
+      ]
+    },
+    "Indicator!klink_attached": {
+      "path": "/cart/attached.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Navigatie: geen kar",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#ff9500",
+          "label": "Navigatie: met kar"
+        }
+      ]
+    },
+    "Indicator!klink_docking": {
+      "path": "/docking/active.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Niet aan het docken",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#ffcc00",
+          "label": "Docken bezig"
+        }
+      ]
+    },
+    "Indicator!klink_gazebo": {
+      "path": "/kar/state.data",
+      "style": "background",
+      "fallbackColor": "#8e8e93",
+      "fallbackLabel": "Gazebo: (nog) niets",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "attached",
+          "color": "#34c759",
+          "label": "Gazebo: kar vast"
+        },
+        {
+          "operator": "=",
+          "rawValue": "detached",
+          "color": "#8e8e93",
+          "label": "Gazebo: kar los"
+        }
+      ]
+    },
+    "StateTransitions!klink": {
+      "paths": [
+        {
+          "value": "/docking/active.data",
+          "timestampMethod": "receiveTime",
+          "label": "Docken"
+        },
+        {
+          "value": "/coupler/bolt_detected.data",
+          "timestampMethod": "receiveTime",
+          "label": "Bout"
+        },
+        {
+          "value": "/coupler/state.data",
+          "timestampMethod": "receiveTime",
+          "label": "Klink"
+        },
+        {
+          "value": "/kar/state.data",
+          "timestampMethod": "receiveTime",
+          "label": "Gazebo"
+        },
+        {
+          "value": "/cart/attached.data",
+          "timestampMethod": "receiveTime",
+          "label": "Navigatie"
+        }
+      ],
+      "isSynced": true,
+      "showPoints": true
+    },
+    "Plot!servo": {
+      "paths": [
+        {
+          "value": "/coupler/servo_angle.data",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "commando (graden)",
+          "color": "#0a84ff"
+        },
+        {
+          "value": "/coupler/sim/servo_deg.data",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "servo in simulatie",
+          "color": "#ff9500"
+        }
+      ],
+      "minYValue": -5,
+      "maxYValue": 185,
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": true,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "followingViewWidth": 30
+    },
+    "RawMessages!dock_feedback": {
+      "topicPath": "/dock_cart/_action/feedback.feedback.status",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "RawMessages!undock_feedback": {
+      "topicPath": "/undock_cart/_action/feedback.feedback.status",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    },
+    "CallService!klink_dicht": {
+      "serviceName": "/coupler/lock",
+      "requestPayload": "{\n  \"data\": true\n}",
+      "layout": "vertical",
+      "buttonText": "Klink dicht (vergrendelen)"
+    },
+    "CallService!klink_open": {
+      "serviceName": "/coupler/lock",
+      "requestPayload": "{\n  \"data\": false\n}",
+      "layout": "vertical",
+      "buttonText": "Klink open",
+      "buttonColor": "#ff3b30"
+    },
+    "CallService!operator_ok": {
+      "serviceName": "/operator/confirm",
+      "requestPayload": "{\n  \"data\": true\n}",
+      "layout": "vertical",
+      "buttonText": "Operator: goed, verder",
+      "buttonColor": "#34c759"
+    },
+    "CallService!operator_nok": {
+      "serviceName": "/operator/confirm",
+      "requestPayload": "{\n  \"data\": false\n}",
+      "layout": "vertical",
+      "buttonText": "Operator: niet goed",
+      "buttonColor": "#ff3b30"
+    },
+    "RosOut!klink": {
+      "searchTerms": [
+        "coupler",
+        "waypoint_tasks"
+      ],
+      "minLogLevel": 2
+    },
     "RosOut!log": {
       "searchTerms": [],
       "minLogLevel": 2

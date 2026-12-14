@@ -234,6 +234,10 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   python3 /ros2_ws/src/navigatie_ezwheels/test/koppel_scenario.py         # tweede shell
   python3 /ros2_ws/src/navigatie_ezwheels/test/koppel_scenario.py fouten  # na een herstart van de launch
   ```
+  - **Meekijken in Foxglove** (`ws://localhost:8765`, layout `config/foxglove_layout.json`),
+    tabblad **Klink**: tijdlijn van docken → bout → klink → Gazebo → navigatie, de
+    servostand (commando en gesimuleerd), de stap van `dock_cart`/`undock_cart`, knoppen
+    voor de klink en de operator, en de log van `coupler` en `waypoint_tasks`.
   - **Fouten nabootsen** (tijdens het draaien): `ros2 param set /sim_coupler_hardware fault <fout>`
     met `servo_vast`, `sensor_uit`, `sensor_aan` of `mcu_weg`; `''` = weer normaal.
   - Unittests: `python3 -m unittest discover -s test -p "test_coupler*" -v`.

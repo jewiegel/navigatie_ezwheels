@@ -132,7 +132,8 @@ def generate_launch_description():
             parameters=[{'use_sim_time': True}]),
         Node(
             package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',
-            output='log', parameters=[{'port': 8765, 'use_sim_time': True}],
+            # include_hidden: feedback van dock_cart/undock_cart (Foxglove-tabblad Klink)
+            output='log', parameters=[{'port': 8765, 'use_sim_time': True, 'include_hidden': True}],
             condition=IfCondition(LaunchConfiguration('foxglove'))),
 
         TimerAction(period=NAV_START_DELAY_S, actions=[
