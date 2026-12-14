@@ -166,7 +166,9 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   mee). Het midden tussen de vier groepjes punten is de middellijn; de diepte krijgt er
   `depth_offset` bij (de lidar ziet alleen de voorkant van de wielen). Daarna nog twee keer
   meten met een krappe ROI rond de uitkomst. Dan lijnt hij uit, 1 m voor de kar, meet opnieuw
-  en rijdt recht naar binnen. Gevarenlichten staan aan vanaf het meten tot het einde.
+  en rijdt recht naar binnen. Daar vergrendelt hij de klink (zie **Klink** hieronder): alleen
+  als de sensor de koppelbout ziet, anders mislukt `dock_cart`. Gevarenlichten staan aan vanaf
+  het meten tot het einde.
   - Nauwkeurigheid in Gazebo (3 proeven, AMCL 6-8 cm ernaast): ~1 cm diepte, ~6 mm opzij,
     < 0,5 graden. Echte opname: herhaalbaar binnen ~6 mm en 0,7 graden.
   - Staan de wielen anders gedraaid (kar verschoven), dan schuift het midden mee: tot ~3 cm
@@ -197,15 +199,44 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   ```
   Bij `false` stopt de missie in `WAITING_OPERATOR`. Er is geen timeout: hij wacht tot er
   geantwoord wordt (of `cancel_mission`).
-- **`undock_cart`** koppelt de kar los (`cart/set_attached false`: modus `normaal`, in Gazebo
-  laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
-  waar `dock_cart` uitlijnde. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er
+- **`undock_cart`** opent de klink, koppelt de kar los (`cart/set_attached false`: modus
+  `normaal`) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
+  waar `dock_cart` uitlijnde. Ziet de sensor de koppelbout na 10 cm nog, dan rijdt de kar mee
+  (klink niet open): hij stopt en meldt dat. De servo heeft geen feedback; dit is de enige
+  controle dat de klink echt open is. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er
   geen kar gekoppeld is, behalve na een onderbroken `undock_cart` (geannuleerd): dan maakt hij
   het achteruitrijden af, zolang de robot nog op die lijn staat. Achteruit kijkt de lidar niet: de plek achter de robot moet vrij zijn.
   Gevarenlichten staan aan tijdens het loskoppelen. Los proberen:
   ```bash
   ros2 action send_goal /undock_cart my_bot_interfaces/action/WaypointTask '{params_json: "{}"}' --feedback
   ```
+- **Klink** (`coupler`, `my_bot/coupler/`): inductieve sensor LJ12A3-4-Z/BX ziet of de
+  koppelbout van de kar boven de koppelplaat zit; servo TD-8120MG sluit de klink, zonder
+  positiefeedback. Op de robot via micro-ROS op een microcontroller, in de simulatie speelt
+  `sim_coupler_hardware` die met dezelfde topics (zie `CouplerNode.py` voor de interface).
+  - Vergrendelen: bout 0,2 s stabiel gezien → servo dicht → reistijd wachten (worst case
+    0,18 s/60°, x1,5) → bout nog gezien → `vergrendeld`. Bout weg tijdens het sluiten: weer open.
+  - Vergrendeld en de bout valt weg: `fout` (kar los geraakt?). De klink blijft dicht.
+  - Bij het opstarten is de stand `onbekend` en stuurt hij de servo niet: na een herstart met
+    de kar eraan gaat de klink niet vanzelf open.
+  - In Gazebo zit de koppelbout midden onder de kar (grijs pinnetje); de sensor ziet hem binnen
+    2 cm. De kar gaat pas vast als de klink dichtgaat boven de bout, niet meer op
+    `cart/set_attached`.
+  ```bash
+  ros2 topic echo /coupler/state --qos-durability transient_local   # onbekend/open/sluiten/vergrendeld/openen/fout
+  ros2 topic echo /coupler/bolt_detected --qos-reliability best_effort
+  ros2 service call /coupler/lock std_srvs/srv/SetBool "{data: true}"    # vergrendelen (false: openen)
+  ```
+  - **Koppelen los testen, zonder kaart en Nav2:** de robot staat dan meteen voor de kar.
+    Het script speelt de mode_manager en de operator en controleert elke stap:
+  ```bash
+  ros2 launch hospital_robot_bringup koppel_sim.launch.py          # gui:=false: zonder venster
+  python3 /ros2_ws/src/navigatie_ezwheels/test/koppel_scenario.py         # tweede shell
+  python3 /ros2_ws/src/navigatie_ezwheels/test/koppel_scenario.py fouten  # na een herstart van de launch
+  ```
+  - **Fouten nabootsen** (tijdens het draaien): `ros2 param set /sim_coupler_hardware fault <fout>`
+    met `servo_vast`, `sensor_uit`, `sensor_aan` of `mcu_weg`; `''` = weer normaal.
+  - Unittests: `python3 -m unittest discover -s test -p "test_coupler*" -v`.
 - **Navigatiemodus** (mode_manager): na `dock_cart` staat hij vanzelf op `kar`. Met de hand:
   ```bash
   ros2 service call /set_mode my_bot_interfaces/srv/SetMode "{mode: normaal}"
@@ -238,6 +269,8 @@ Alle nodes starten mee met `sim.launch.py`, behalve de hmi_bridge (alleen `robot
 | `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`, `undock_cart`) | `dock_cart`, `undock_cart`, `cmd_vel` |
 | `mode_manager` | navigatiemodus (`config/modes.yaml`, robot: `modes_robot.yaml`): planner, controller, goal checker, voetafdruk, inflation en lokalisatie in één keer; kar-modus alleen met gekoppelde kar. `dock_cart` koppelt via `cart/set_attached` | `set_mode`, `cart/set_attached`, `mode`, `cart/attached` |
 | `cart_mode` | met kar: de kar-wielen uit de scan voor AMCL en de costmaps | `/laser_1/scan_filtered` → `/laser_1/scan_nav` |
+| `coupler` | kar-klink: koppelstappen met de inductieve sensor en de servo (ook op de robot) | `coupler/lock`, `coupler/state`; hardware: `coupler/bolt_detected`, `coupler/servo_angle` |
+| `sim_coupler_hardware` | alleen simulatie: speelt de microcontroller (sensor uit Gazebo-posities, servo, klink → kar vast in Gazebo) | `coupler/*`, `/kar/attach`, `/kar/detach` |
 | `collision_monitor` (Nav2) | laatste schakel voor de aandrijving: remt af/stopt als de voetafdruk (met kar de kar erbij) binnen 1,2 s iets in de scan raakt, ook achteruit | `cmd_vel_in` → `cmd_vel`, `collision_monitor_state` |
 | `hmi_bridge` | MQTT naar de HMI | zie hieronder |
 

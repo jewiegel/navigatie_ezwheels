@@ -42,8 +42,10 @@ def _cart(context):
 
     with_cart:=true: de kar zit vanaf de start vast aan de robot (meerijdende_kar.xacro in
     het robotmodel, zonder natuurkunde) en mode_manager begint gekoppeld (modus kar).
-    Anders staat de kar los op CART_POSE (kar_docken); na dock_cart neemt de robot hem mee
-    via de DetachableJoint, aangestuurd door sim_cart_coupler."""
+    Anders staat de kar los op CART_POSE (kar_docken). dock_cart vergrendelt de klink via
+    coupler (CouplerNode, zelfde als op de robot); sim_coupler_hardware speelt de
+    microcontroller met sensor en servo en koppelt de kar in Gazebo (DetachableJoint) als de
+    klink dichtgaat om de koppelbout."""
     with_cart = context.launch_configurations['with_cart'].lower() == 'true'
     cart_mode = [
         Node(
@@ -72,9 +74,15 @@ def _cart(context):
                 '/kar/attach@std_msgs/msg/Empty]ignition.msgs.Empty',
                 '/kar/detach@std_msgs/msg/Empty]ignition.msgs.Empty',
                 '/kar/state@std_msgs/msg/String[ignition.msgs.StringMsg',
+                # Echte posities voor de gesimuleerde koppelsensor
+                '/model/my_bot/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
+                '/model/kar/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry',
             ]),
         Node(
-            package='my_bot', executable='SimCartCouplerNode.py', name='sim_cart_coupler',
+            package='my_bot', executable='CouplerNode.py', name='coupler',
+            output='screen', parameters=[{'use_sim_time': True}]),
+        Node(
+            package='my_bot', executable='SimCouplerHardwareNode.py', name='sim_coupler_hardware',
             output='screen', parameters=[{'use_sim_time': True}]),
     ]
 
@@ -154,7 +162,12 @@ def generate_launch_description():
                 output='screen', parameters=[{'use_sim_time': True}]),
             Node(
                 package='my_bot', executable='WaypointTaskNode.py', name='waypoint_tasks',
-                output='screen', parameters=[{'use_sim_time': True}]),
+                output='screen', parameters=[{
+                    'use_sim_time': True,
+                    # with_cart: kar zit vast in het robotmodel, er is geen klink
+                    'dock_cart.use_coupler': PythonExpression(
+                        ["'", LaunchConfiguration('with_cart'), "'.lower() != 'true'"]),
+                }]),
             # Standaardmaten = de gesimuleerde kar en robot (drive_in_extra 0).
             OpaqueFunction(function=_cart),
         ]),

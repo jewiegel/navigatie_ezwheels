@@ -32,8 +32,9 @@
     </plugin>
 
 <!-- Kar meenemen: vaste koppeling robot-kar (model 'kar' uit sim.launch.py) op de stand van
-     het moment van koppelen. SimCartCouplerNode zet hem aan/uit volgens cart/attached.
-     Koppelt bij het opstarten vanzelf; de coupler maakt dat meteen ongedaan. -->
+     het moment van koppelen. SimCouplerHardwareNode zet hem aan als de gesimuleerde klink
+     dichtgaat om de koppelbout, en uit als hij opengaat.
+     Koppelt bij het opstarten vanzelf; SimCouplerHardwareNode maakt dat meteen ongedaan. -->
 <plugin filename="libignition-gazebo-detachable-joint-system.so"
         name="ignition::gazebo::systems::DetachableJoint">
     <parent_link>base_footprint</parent_link>
@@ -43,6 +44,17 @@
     <detach_topic>/kar/detach</detach_topic>
     <output_topic>/kar/state</output_topic>
     <suppress_child_warning>true</suppress_child_warning>
+    </plugin>
+
+<!-- Echte wereldpositie van de robot (geen tf): voor de gesimuleerde koppelsensor
+     (SimCouplerHardwareNode). De kar heeft er ook een (models/rolcontainer). -->
+<plugin filename="ignition-gazebo-odometry-publisher-system"
+        name="ignition::gazebo::systems::OdometryPublisher">
+    <odom_frame>world</odom_frame>
+    <robot_base_frame>my_bot</robot_base_frame>
+    <odom_topic>/model/my_bot/odometry</odom_topic>
+    <odom_publish_frequency>50</odom_publish_frequency>
+    <dimensions>2</dimensions>
     </plugin>
 
 <plugin filename="libignition-gazebo-joint-state-publisher-system.so"
@@ -55,4 +67,4 @@
   </gazebo>
 
 
-</robot>
+</robot>

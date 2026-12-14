@@ -47,7 +47,8 @@ install(PROGRAMS
   my_bot/nodes/WalkingPeopleNode.py
   my_bot/nodes/CartModeNode.py
   my_bot/nodes/mode_manager/infrastructure/ModeManagerNode.py
-  my_bot/nodes/SimCartCouplerNode.py
+  my_bot/nodes/CouplerNode.py
+  my_bot/nodes/SimCouplerHardwareNode.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -55,7 +56,7 @@ install(PROGRAMS
 install(
   DIRECTORY my_bot/nodes/mission_manager my_bot/nodes/route_manager my_bot/nodes/turn_detection
     my_bot/nodes/signal_manager my_bot/nodes/hmi_bridge my_bot/nodes/mode_manager my_bot/actions
-    my_bot/cart_mode
+    my_bot/cart_mode my_bot/coupler
   DESTINATION lib/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE
 )

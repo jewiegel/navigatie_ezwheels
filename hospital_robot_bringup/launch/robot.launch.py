@@ -94,6 +94,10 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'hmi', default_value='true', description='Start the HMI bridge (MQTT)'),
         DeclareLaunchArgument(
+            'coupler', default_value='false',
+            description='true: kar-klink via micro-ROS (CouplerNode; micro-ROS agent apart '
+                        'starten). false: dock_cart zonder klink'),
+        DeclareLaunchArgument(
             'hmi_broker', default_value='localhost', description='MQTT broker of the HMI'),
         DeclareLaunchArgument(
             'hmi_start_route', default_value='bruh',
@@ -132,7 +136,14 @@ def generate_launch_description():
                 'dock_cart.robot_half_width': 0.275,  # halve breedte robot (buitenkant wielen)
                 'dock_cart.drive_in_extra': DRIVE_IN_EXTRA,
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
+                'dock_cart.use_coupler': LaunchConfiguration('coupler'),
             }]),
+        Node(
+            # Kar-klink: inductieve sensor + servo op de microcontroller (micro-ROS).
+            # Uitleg en firmware-interface: CouplerNode.py. Servostanden: NAMETEN op de klink.
+            package='my_bot', executable='CouplerNode.py', name='coupler', output='screen',
+            parameters=[{'open_deg': 0.0, 'closed_deg': 90.0}],
+            condition=IfCondition(LaunchConfiguration('coupler'))),
         Node(
             package='my_bot', executable='ModeManagerNode.py', name='mode_manager', output='screen',
             # Navigatiemodus (normaal / kar) uit modes_robot.yaml. Uitleg: ModeManagerNode.py.

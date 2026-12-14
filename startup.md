@@ -158,6 +158,40 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
   (`obstacle_max_range`, grootte local costmap).
 - Na een wijziging: bouwen en de launch herstarten.
 
+## 9. Kar-klink (micro-ROS)
+
+Inductieve sensor LJ12A3-4-Z/BX (koppelbout boven de koppelplaat) en servo TD-8120MG (sluit
+de klink, geen positiefeedback) op een microcontroller met micro-ROS. De koppelstappen zitten
+in `CouplerNode` (`my_bot/coupler/`), dezelfde als in de simulatie. Staat standaard **uit**:
+zonder microcontroller zou `dock_cart` anders altijd mislukken.
+
+```bash
+ros2 launch hospital_robot_bringup robot.launch.py coupler:=true
+# micro-ROS agent (apart, poort en baudrate aanpassen):
+docker run -it --rm --net=host -v /dev:/dev --privileged microros/micro-ros-agent:iron serial --dev /dev/ttyUSB0 -b 115200
+```
+
+Firmware (alleen `std_msgs`, geen eigen berichten):
+
+| Richting | Topic | Type | Wat |
+|---|---|---|---|
+| publiceren | `coupler/bolt_detected` | `std_msgs/Bool` (best effort) | sensor, ~20 Hz, ook als hartslag (0,5 s stil = microcontroller weg) |
+| abonneren | `coupler/servo_angle` | `std_msgs/Float32` | graden 0-180; begrenzen en als PWM naar de servo |
+
+- Geen timeout in de firmware die de klink opent: met de kar eraan moet hij dicht blijven.
+  `coupler` herhaalt het commando elke 0,2 s, ook na een herstart van de microcontroller.
+- `open_deg` / `closed_deg` (nu 0 en 90) inmeten op de klink: parameters van `coupler` in
+  `robot.launch.py`.
+- Sensor: de LJ12A3-4-Z/BX is NPN, maakt contact naar 0 V bij metaal, op 6-36 V. Niet
+  rechtstreeks op een 3,3 V-ingang: via een optocoupler of spanningsdeler, en in de firmware
+  omkeren (metaal = `true`).
+- Servo: eigen voeding 5-6 V die de blokkeerstroom aankan (enkele ampères), massa gedeeld met
+  de microcontroller. Niet uit de 5 V van de microcontroller voeden.
+- Positie: gedockt staat `base_link` `DRIVE_IN_EXTRA` (0,30 m) voorbij het kar-midden. Zit de
+  koppelbout midden onder de kar, dan hoort de sensor 0,30 m achter `base_link`.
+- Testen zonder kar: `ros2 topic echo /coupler/state --qos-durability transient_local`, metaal
+  voor de sensor houden en `ros2 service call /coupler/lock std_srvs/srv/SetBool "{data: true}"`.
+
 ## Problemen oplossen
 
 | Probleem | Oorzaak / oplossing |
