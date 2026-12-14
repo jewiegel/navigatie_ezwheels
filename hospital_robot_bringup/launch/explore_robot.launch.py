@@ -43,7 +43,7 @@ FRONT_SCAN = '/laser_1/scan_front'
 
 
 def _nav2_params_front_scan(path):
-    """nav2_params_robot.yaml met de costmaps op de 180°-scan; robot.launch.py houdt de volle scan."""
+    """nav2_params_robot.yaml met de costmaps op de 200°-scan; robot.launch.py houdt de volle scan."""
     with open(path) as f:
         params = yaml.safe_load(f)
     params['local_costmap']['local_costmap']['ros__parameters']['voxel_layer']['scan']['topic'] = FRONT_SCAN
@@ -69,7 +69,7 @@ def generate_launch_description():
             parameters=[os.path.join(my_bot, 'config', 'mapper_params_explore.yaml'),
                         {'use_sim_time': False, 'base_frame': ROBOT_FRAME,
                          'scan_topic': FRONT_SCAN}]),
-        # Voorste 180° van de lidar voor SLAM en costmaps (alleen bij verkennen): config/front_scan_filter.yaml.
+        # Voorste 200° van de lidar voor SLAM en costmaps (alleen bij verkennen): config/front_scan_filter.yaml.
         Node(
             package='laser_filters', executable='scan_to_scan_filter_chain',
             name='front_scan_filter',
@@ -86,6 +86,8 @@ def generate_launch_description():
                 'params_file': _nav2_params_front_scan(
                     os.path.join(my_bot, 'config', 'nav2_params_robot.yaml')),
                 'use_sim_time': 'false',
+                'timing_file': os.path.join(get_package_share_directory('hospital_robot_bringup'),
+                                            'config', 'explore_timing.yaml'),
             }.items()),
         Node(
             package='frontier_exploration_ros2', executable='frontier_explorer',

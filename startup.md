@@ -10,12 +10,12 @@ robot anders is.
 ## In het kort
 
 ```bash
-docker exec -it -u ez-way-v2-ros2-iron-amr bash
+docker exec -it -u ezway ez-way-v2-ros2-iron-amr bash
 export CYCLONEDDS_URI=file:///home/ezway/.config/ez-way/ez_way_bringup/cyclonedds_config.xml
 export ROS_LOG_DIR=/tmp
 cd <workspace> && source install/setup.bash
 
-ros2 launch hospital_robot_bringup robot.launch.py \
+ros2 launch hospital_robot_bringup explore_robot.launch.py \
   map:=maps/Improvia_zolder.yaml routes_file:=maps/routes/zolder_routes.yaml
 ```
 
