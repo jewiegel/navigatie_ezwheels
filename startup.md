@@ -97,13 +97,18 @@ foxglove_bridge. Geen drivers, lidar of robot_state_publisher. Klaar bij
 
 ### Beginpositie (altijd na het starten)
 
-AMCL begint op (0, 0) van de kaart. Staat de robot ergens anders: Foxglove 3D-panel →
+AMCL begint op de startpositie van de kaart: een regel `initial_pose: [x, y, yaw]` in de
+map-yaml (bv. `maps/Improvia_zolder.yaml`). Zonder die regel: `initial_pose` uit
+`config/nav2_params_robot.yaml`. Staat de robot ergens anders: Foxglove 3D-panel →
 **Publish → Pose estimate** (`/initialpose`): klik waar hij staat en sleep in de
 kijkrichting. Controleer dat de scan op de muren van de kaart valt.
 
 ## 5. Foxglove
 
-Verbinden: **Foxglove WebSocket → `ws://<ip-van-de-robot>:8765`**. Handige layout:
+Verbinden: **Foxglove WebSocket → `ws://<ip-van-de-robot>:8765`**. Kant-en-klare layout:
+`config/foxglove_layout.json` (Layouts → **Import from file**), met tabbladen Rijden,
+Routes, Kar en Log. In het 3D-panel van **Rijden** gaat Publish Pose naar `/goal_pose`, in
+dat van **Routes** naar `/route_draft/add_pose`. De panels per stuk:
 
 | Panel | Instelling |
 |---|---|
@@ -146,7 +151,8 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 ## 8. Instellingen
 
 - `hospital_robot_bringup/config/timing.yaml`: `progress_timeout_s` (10 s zonder 0,5 m
-  voortgang → blokkade) en `blockade_wait_s` (10 s tussen twee checks).
+  voortgang), `blockade_grace_s` (3 s stilstaan, met kar daarna 0,3 m terug, en opnieuw
+  proberen, 2x, voordat hij 'geblokkeerd' meldt) en `blockade_wait_s` (10 s tussen twee checks).
 - `config/nav2_params_robot.yaml`: o.a. `max_vel_x` (0,5 m/s), `xy_goal_tolerance` /
   `yaw_goal_tolerance` (0,25), `inflation_radius` (0,80 m), detectieafstand
   (`obstacle_max_range`, grootte local costmap).
@@ -157,7 +163,8 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 | Probleem | Oorzaak / oplossing |
 |---|---|
 | Log herhaalt `Timed out waiting for transform from base_link to odom` | Driver draait niet, of andere `CYCLONEDDS_URI`/`ROS_DOMAIN_ID` |
-| Costmap leeg, robot rijdt tegen dingen | Geen `/laser_1/scan_filtered` |
+| Costmap leeg, robot rijdt tegen dingen | Geen `/laser_1/scan_filtered`, of `cart_mode` draait niet (Nav2 leest `/laser_1/scan_nav`) |
+| Na docken: kar-wielen als obstakel, robot komt niet weg | `cart/attached` staat niet op `true`: `ros2 service call /cart/set_attached std_srvs/srv/SetBool "{data: true}"` |
 | Dubbele nodes / vreemde Nav2-fouten | EZ-Way automatic mode draait nog |
 | `missing required argument 'map'` of `'routes_file'` | Argument vergeten |
 | Scan valt naast de muren | Beginpositie opnieuw zetten |

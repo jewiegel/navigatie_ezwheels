@@ -7,4 +7,10 @@
    <xacro:include filename="gazebo_control.xacro"/>
    <xacro:include filename="lidar.xacro"/>
 
+   <!-- Simulatie met kar vanaf de start (sim.launch.py with_cart:=true) -->
+   <xacro:arg name="with_cart" default="false"/>
+   <xacro:if value="$(arg with_cart)">
+      <xacro:include filename="meerijdende_kar.xacro"/>
+   </xacro:if>
+
 </robot>

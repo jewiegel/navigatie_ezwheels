@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot', 'nodes')))
 
 from route_manager import ActionSpecification, Route, RouteDraft, Waypoint  # noqa: E402
 from route_manager.repositories import YamlRouteRepository  # noqa: E402

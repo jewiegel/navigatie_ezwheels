@@ -31,6 +31,20 @@
  
     </plugin>
 
+<!-- Kar meenemen: vaste koppeling robot-kar (model 'kar' uit sim.launch.py) op de stand van
+     het moment van koppelen. SimCartCouplerNode zet hem aan/uit volgens cart/attached.
+     Koppelt bij het opstarten vanzelf; de coupler maakt dat meteen ongedaan. -->
+<plugin filename="libignition-gazebo-detachable-joint-system.so"
+        name="ignition::gazebo::systems::DetachableJoint">
+    <parent_link>base_footprint</parent_link>
+    <child_model>kar</child_model>
+    <child_link>body</child_link>
+    <attach_topic>/kar/attach</attach_topic>
+    <detach_topic>/kar/detach</detach_topic>
+    <output_topic>/kar/state</output_topic>
+    <suppress_child_warning>true</suppress_child_warning>
+    </plugin>
+
 <plugin filename="libignition-gazebo-joint-state-publisher-system.so"
             name="ignition::gazebo::systems::JointStatePublisher">
             <topic>/joint_states</topic>

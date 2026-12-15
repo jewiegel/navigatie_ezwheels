@@ -2,11 +2,11 @@
 <!-- Driezijdige rolcontainer naar de echte kar: 0.845 m breed (y), 0.70 m lang (x), wielen
      0.22 m met ijzeren beugel, draai-assen 0.62 x 0.70 m; bodem op poten met 0.33 m vrije
      hoogte, zodat de robot eronder past.
-     Open voorkant langs +x.
+     Open voorkant langs +x. Wielen zonder wrijving: de robot neemt de kar mee na dock_cart.
      Gegenereerd uit basisvormen; oorsprong midden op de vloer. -->
 <sdf version="1.9">
   <model name="rolcontainer">
-    <static>true</static>
+    <static>false</static>
     <link name="body">
       <inertial>
         <pose>0 0 0.6 0 0 0</pose>
@@ -31,7 +31,7 @@
       <visual name="v15"><pose>0 0.21125000000000005 0.361 0 0 0.0</pose><geometry><box><size>0.62 0.012 0.002</size></box></geometry><material><ambient>0.02 0.06 0.25 1</ambient><diffuse>0.02 0.08 0.3 1</diffuse></material></visual>
       <visual name="v16"><pose>0 0.316875 0.361 0 0 0.0</pose><geometry><box><size>0.62 0.012 0.002</size></box></geometry><material><ambient>0.02 0.06 0.25 1</ambient><diffuse>0.02 0.08 0.3 1</diffuse></material></visual>
       <visual name="v17"><pose>0.2818092213764227 0.33973939570022993 0.11 1.5708 0 0.3490658503988659</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
-      <collision name="c17"><pose>0.2818092213764227 0.33973939570022993 0.11 1.5708 0 0.3490658503988659</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry></collision>
+      <collision name="c17"><pose>0.2818092213764227 0.33973939570022993 0.11 1.5708 0 0.3490658503988659</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface></collision>
       <visual name="v18"><pose>0.2818092213764227 0.33973939570022993 0.11 1.5708 0 0.3490658503988659</pose><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <visual name="v19"><pose>0.18934276822507928 0.2794799147730728 0.155 0 0 0.3490658503988659</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <collision name="c19"><pose>0.18934276822507928 0.2794799147730728 0.155 0 0 0.3490658503988659</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry></collision>
@@ -51,7 +51,7 @@
       <visual name="v27"><pose>0.31 0.35 0.28150000000000003 0 0 0</pose><geometry><cylinder><radius>0.02</radius><length>0.097</length></cylinder></geometry><material><ambient>0.05 0.2 0.75 1</ambient><diffuse>0.05 0.25 0.85 1</diffuse><specular>0.3 0.3 0.3 1</specular></material></visual>
       <collision name="c27"><pose>0.31 0.35 0.28150000000000003 0 0 0</pose><geometry><cylinder><radius>0.02</radius><length>0.097</length></cylinder></geometry></collision>
       <visual name="v28"><pose>0.33819077862357727 -0.36026060429977 0.11 1.5708 0 2.792526803190927</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
-      <collision name="c28"><pose>0.33819077862357727 -0.36026060429977 0.11 1.5708 0 2.792526803190927</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry></collision>
+      <collision name="c28"><pose>0.33819077862357727 -0.36026060429977 0.11 1.5708 0 2.792526803190927</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface></collision>
       <visual name="v29"><pose>0.33819077862357727 -0.36026060429977 0.11 1.5708 0 2.792526803190927</pose><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <visual name="v30"><pose>0.44775823894120415 -0.37353545418763173 0.155 0 0 2.792526803190927</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <collision name="c30"><pose>0.44775823894120415 -0.37353545418763173 0.155 0 0 2.792526803190927</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry></collision>
@@ -71,7 +71,7 @@
       <visual name="v38"><pose>0.31 -0.35 0.28150000000000003 0 0 0</pose><geometry><cylinder><radius>0.02</radius><length>0.097</length></cylinder></geometry><material><ambient>0.05 0.2 0.75 1</ambient><diffuse>0.05 0.25 0.85 1</diffuse><specular>0.3 0.3 0.3 1</specular></material></visual>
       <collision name="c38"><pose>0.31 -0.35 0.28150000000000003 0 0 0</pose><geometry><cylinder><radius>0.02</radius><length>0.097</length></cylinder></geometry></collision>
       <visual name="v39"><pose>-0.338977774788672 0.3577645713530756 0.11 1.5708 0 -0.2617993877991494</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
-      <collision name="c39"><pose>-0.338977774788672 0.3577645713530756 0.11 1.5708 0 -0.2617993877991494</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry></collision>
+      <collision name="c39"><pose>-0.338977774788672 0.3577645713530756 0.11 1.5708 0 -0.2617993877991494</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface></collision>
       <visual name="v40"><pose>-0.338977774788672 0.3577645713530756 0.11 1.5708 0 -0.2617993877991494</pose><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <visual name="v41"><pose>-0.4492852772423099 0.36143947304436985 0.155 0 0 -0.2617993877991494</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <collision name="c41"><pose>-0.4492852772423099 0.36143947304436985 0.155 0 0 -0.2617993877991494</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry></collision>
@@ -91,7 +91,7 @@
       <visual name="v49"><pose>-0.31 0.35 0.28150000000000003 0 0 0</pose><geometry><cylinder><radius>0.02</radius><length>0.097</length></cylinder></geometry><material><ambient>0.05 0.2 0.75 1</ambient><diffuse>0.05 0.25 0.85 1</diffuse><specular>0.3 0.3 0.3 1</specular></material></visual>
       <collision name="c49"><pose>-0.31 0.35 0.28150000000000003 0 0 0</pose><geometry><cylinder><radius>0.02</radius><length>0.097</length></cylinder></geometry></collision>
       <visual name="v50"><pose>-0.33457456132866975 -0.36720729309053135 0.11 1.5708 0 0.6108652381980153</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
-      <collision name="c50"><pose>-0.33457456132866975 -0.36720729309053135 0.11 1.5708 0 0.6108652381980153</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry></collision>
+      <collision name="c50"><pose>-0.33457456132866975 -0.36720729309053135 0.11 1.5708 0 0.6108652381980153</pose><geometry><cylinder><radius>0.11</radius><length>0.03</length></cylinder></geometry><surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface></collision>
       <visual name="v51"><pose>-0.33457456132866975 -0.36720729309053135 0.11 1.5708 0 0.6108652381980153</pose><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <visual name="v52"><pose>-0.4082939951809602 -0.44934556110549356 0.155 0 0 0.6108652381980153</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry><material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
       <collision name="c52"><pose>-0.4082939951809602 -0.44934556110549356 0.155 0 0 0.6108652381980153</pose><geometry><box><size>0.025 0.004 0.09000000000000001</size></box></geometry></collision>

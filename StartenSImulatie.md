@@ -21,6 +21,26 @@ cd /ros2_ws && colcon build && source install/setup.bash
 - Na het verwijderen of hernoemen van bestanden: schoon bouwen
   (`rm -rf build install log && colcon build`). colcon haalt niets weg uit `install/`.
 
+### Met meer mensen op hetzelfde netwerk
+
+De container draait met `--net=host`. Zonder afscheiding zien ROS 2 (standaard
+`ROS_DOMAIN_ID` 0) en Gazebo elkaar over het hele netwerk: je collega komt in jouw
+simulatie terecht, nodes met dezelfde naam lopen door elkaar en twee `/clock`s geven
+`Detected jump back in time`. Zet daarom in `~/ros2_docker/start.sh`, bij `docker run` én
+`docker exec`, een eigen domein en Gazebo-partitie:
+
+```bash
+ISOLATIE=(-e ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-11} -e IGN_PARTITION=${USER}_$(hostname))
+docker exec -it "${ISOLATIE[@]}" ...      # en "${ISOLATIE[@]}" in docker run
+```
+
+- Ieder een **ander** nummer (0–101), bv. 11 en 12. Spreek ze af in het team.
+- Geldt voor elke nieuwe terminal via `start.sh`; oude terminals eerst sluiten.
+- Echte robot: daar juist het domein van de EZ-Way-software, zie [startup.md](startup.md):
+  `ROS_DOMAIN_ID=<id> ~/ros2_docker/start.sh`.
+- Controleren: `ros2 node list | sort | uniq -d` geeft niets, en `ros2 node list` toont
+  alleen je eigen nodes.
+
 | Pakket | Inhoud |
 |---|---|
 | `my_bot` | robotmodel, wereld, Nav2-config, eigen Python-nodes |
@@ -40,12 +60,24 @@ ziekenhuisbomen en de eigen nodes. Klaar als de log
 `lifecycle_manager_navigation: Managed nodes are active` toont (± 15 s). De robot
 staat op (0, 0); dat is ook de beginpositie van AMCL.
 
+Wisselen van wereld gaat met één argument; kaart en startpose volgen vanzelf:
+
+| Wereld | Commando | Kaart (AMCL) | Start |
+|---|---|---|---|
+| Kale ziekenhuiswereld (standaard) | `ros2 launch hospital_robot_bringup sim.launch.py` | `maps/ziekenhuis.yaml` | (0, 0) |
+| Groot AWS-ziekenhuis | `... sim.launch.py world:=hospital_aws.sdf` | `maps/hospital_aws.yaml` | (−0.01, 12.47) |
+| AWS met lopende mensen | `... sim.launch.py world:=hospital_aws_people.sdf` | `maps/hospital_aws.yaml` | (−0.01, 12.47) |
+
+Een andere kaart: `map:=/ros2_ws/maps/<naam>.yaml`. De routes (`config/routes.yaml`)
+horen bij de kale wereld; in het AWS-ziekenhuis kloppen die coördinaten niet.
+
 | Argument | Standaard |
 |---|---|
 | `map` | `/ros2_ws/maps/ziekenhuis.yaml` |
 | `routes_file` | `/ros2_ws/src/navigatie_ezwheels/config/routes.yaml` (in git, geen build nodig) |
 | `timing_file` | `share/hospital_robot_bringup/config/timing.yaml` |
 | `foxglove` | `true` |
+| `gui` | `true`; `false` = Gazebo zonder venster (scheelt ~70% van een core; meekijken via RViz of Foxglove) |
 
 De lidar zit in de simulatie op wielhoogte (16,5 cm, blikveld ±100°), zoals op de echte
 robot. De simulatie gebruikt dezelfde topics als de robot (`/laser_1/scan_filtered`, `/odom`,
@@ -78,11 +110,13 @@ een Nav2-doel.
 
 - Rijdt **waypoint voor waypoint**: plannen naar het volgende waypoint, rijden tot het
   bereikt is (0,25 m en 0,25 rad), naar de yaw van het waypoint draaien, door.
-- **Blokkade** (geen pad, of `progress_timeout_s` lang geen 0,5 m voortgang):
+- **Blokkade** (geen pad, of `progress_timeout_s` lang geen 0,5 m voortgang): eerst
+  `blockade_grace_s` stilstaan (met kar daarna 0,3 m recht terug, waar hij vandaan kwam:
+  MPPI kan een keerpunt niet volgen) en opnieuw proberen (2x); lukt het dan nog niet:
   `navigation/blocked` → `true`, dan steeds costmaps wissen (behalve rond de robot),
   `blockade_wait_s` wachten en opnieuw plannen. Lukt dat: `navigation/blocked` →
   `false` en verder. De robot **geeft nooit op**; alleen `cancel_mission` stopt hem.
-- Tijden in `hospital_robot_bringup/config/timing.yaml` (beide standaard 10 s).
+- Tijden in `hospital_robot_bringup/config/timing.yaml` (`blockade_grace_s` 3 s, de andere twee 10 s).
 
 ## 4. Routes maken
 
@@ -103,8 +137,9 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
    (ook als pijlen op `/route_preview`).
 
 - **Acties op een waypoint** (optioneel): na aankomst voert de mission_manager ze na
-  elkaar uit (`EXECUTING_TASKS`), daarna rijdt de robot verder, ook als een actie
-  mislukt (na `max_retries` extra pogingen, standaard 1). Zie route `acties_demo`:
+  elkaar uit (`EXECUTING_TASKS`), daarna rijdt de robot verder. Mislukt een actie (ook na
+  `max_retries` extra pogingen, standaard 1), dan stopt de missie in `WAITING_OPERATOR`
+  (gevarenlichten, toeter); verder met `cancel_mission` en de route opnieuw starten. Zie route `acties_demo`:
   ```yaml
   - name: keerpunt
     x: 3.19
@@ -114,15 +149,16 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     - {type: wait, params: {seconds: 3}}
     - {type: spin, params: {angle: 6.283}, max_retries: 0}
   ```
-  Beschikbaar: `wait` en `spin` (Nav2 behavior_server) en `dock_cart` (zie hieronder).
+  Beschikbaar: `wait` en `spin` (Nav2 behavior_server), `dock_cart` en `undock_cart` (zie hieronder).
   Nieuwe actie: een klasse op `WaypointTaskServerBase` in `my_bot/actions/`, toevoegen
   aan `tasks` in `my_bot/nodes/WaypointTaskNode.py` en de naam aan de lijst in
-  `register_tasks()` in `my_bot/nodes/MissionManagerNode.py`. De route gaat in stukken
+  `register_tasks()` in `my_bot/nodes/mission_manager/MissionManagerNode.py`. De route gaat in stukken
   naar Nav2, elk stuk eindigt op een waypoint met acties: daar stopt de robot.
 - **`dock_cart`** rijdt de robot nauwkeurig midden onder de kar. `params: {x, y, yaw}` is
   het midden van de kar in `map` (±10 cm en ±5° is genoeg), `yaw` de rijrichting van de
-  robot eronder (hij rijdt erin vanaf de andere kant). Nav2 brengt de robot grof 1,4 m voor
-  de kar. Daar staat hij stil en meet de kar in een ROI (`CartRoi.py`), zonder
+  robot eronder (hij rijdt erin vanaf de andere kant). Het waypoint met `dock_cart` is de
+  startplek: recht voor de kar (1-2 m), met de neus ernaartoe; vanaf daar rijdt hij niet eerst
+  nog ergens heen. Daar staat hij stil en meet de kar in een ROI (`CartRoi.py`), zonder
   wielherkenning: de buitenmaat van de kar plus `search_margin` (25 cm) rond de opgegeven
   plek; alles daarbuiten (stoelen, banken, muren) telt niet mee. In de ROI zoekt hij de vrije
   rijbaan (minstens de robotbreedte); links en rechts daarvan het voor- en achterwiel (elk
@@ -130,7 +166,7 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   mee). Het midden tussen de vier groepjes punten is de middellijn; de diepte krijgt er
   `depth_offset` bij (de lidar ziet alleen de voorkant van de wielen). Daarna nog twee keer
   meten met een krappe ROI rond de uitkomst. Dan lijnt hij uit, 1 m voor de kar, meet opnieuw
-  en rijdt recht naar binnen. Gevarenlichten staan aan vanaf 1,4 m tot het einde.
+  en rijdt recht naar binnen. Gevarenlichten staan aan vanaf het meten tot het einde.
   - Nauwkeurigheid in Gazebo (3 proeven, AMCL 6-8 cm ernaast): ~1 cm diepte, ~6 mm opzij,
     < 0,5 graden. Echte opname: herhaalbaar binnen ~6 mm en 0,7 graden.
   - Staan de wielen anders gedraaid (kar verschoven), dan schuift het midden mee: tot ~3 cm
@@ -153,6 +189,30 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
+- **Bevestigen door de operator:** na `dock_cart` en na `undock_cart` blijft de robot stilstaan
+  (gevarenlichten aan) tot iemand heeft gekeken of de kar goed vast, of goed los, zit:
+  ```bash
+  ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: true}"    # goed: verder
+  ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: false}"   # niet goed: missie stopt
+  ```
+  Bij `false` stopt de missie in `WAITING_OPERATOR`. Er is geen timeout: hij wacht tot er
+  geantwoord wordt (of `cancel_mission`).
+- **`undock_cart`** koppelt de kar los (`cart/set_attached false`: modus `normaal`, in Gazebo
+  laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
+  waar `dock_cart` uitlijnde. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er
+  geen kar gekoppeld is, behalve na een onderbroken `undock_cart` (geannuleerd): dan maakt hij
+  het achteruitrijden af, zolang de robot nog op die lijn staat. Achteruit kijkt de lidar niet: de plek achter de robot moet vrij zijn.
+  Gevarenlichten staan aan tijdens het loskoppelen. Los proberen:
+  ```bash
+  ros2 action send_goal /undock_cart my_bot_interfaces/action/WaypointTask '{params_json: "{}"}' --feedback
+  ```
+- **Navigatiemodus** (mode_manager): na `dock_cart` staat hij vanzelf op `kar`. Met de hand:
+  ```bash
+  ros2 service call /set_mode my_bot_interfaces/srv/SetMode "{mode: normaal}"
+  ros2 topic echo /mode --qos-durability transient_local
+  ```
+  `kar` weigert zonder gekoppelde kar. Een modus toevoegen of aanpassen: `config/modes.yaml`
+  (geen build nodig als je `modes_file` naar de source tree laat wijzen, anders `my_bot` bouwen).
 - Waypoints minstens ~0,6 m van muren; anders blijft de robot op "geblokkeerd" staan.
 - **Laat de pijl naar het volgende waypoint wijzen.** Anders draait de robot op het
   waypoint eerst om zijn as, en knippert hij even naar die kant.
@@ -175,7 +235,10 @@ Alle nodes starten mee met `sim.launch.py`, behalve de hmi_bridge (alleen `robot
 | `mission_manager` | route naar Nav2, waypoint-acties, missietoestand | `start_route`, `cancel_mission`, `mission_status` |
 | `turn_detector` | komende bocht en draaien | `turn`, `turn_markers` (RViz/Foxglove) |
 | `signal_manager` | knipperlichten en buzzer | `indicators`, `buzzer_pattern` |
-| `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`) | `dock_cart`, `cmd_vel` |
+| `waypoint_tasks` | eigen waypoint-acties als action servers (`dock_cart`, `undock_cart`) | `dock_cart`, `undock_cart`, `cmd_vel` |
+| `mode_manager` | navigatiemodus (`config/modes.yaml`, robot: `modes_robot.yaml`): planner, controller, goal checker, voetafdruk, inflation en lokalisatie in één keer; kar-modus alleen met gekoppelde kar. `dock_cart` koppelt via `cart/set_attached` | `set_mode`, `cart/set_attached`, `mode`, `cart/attached` |
+| `cart_mode` | met kar: de kar-wielen uit de scan voor AMCL en de costmaps | `/laser_1/scan_filtered` → `/laser_1/scan_nav` |
+| `collision_monitor` (Nav2) | laatste schakel voor de aandrijving: remt af/stopt als de voetafdruk (met kar de kar erbij) binnen 1,2 s iets in de scan raakt, ook achteruit | `cmd_vel_in` → `cmd_vel`, `collision_monitor_state` |
 | `hmi_bridge` | MQTT naar de HMI | zie hieronder |
 
 **turn_detector:** kijkt `lookahead_m` (3 m) vooruit in `/plan`; een
@@ -184,18 +247,18 @@ de resterende waypoints (`/remaining_waypoints`, van de BT) achter het pad, zoda
 een bocht **bij** een waypoint op tijd gemeld wordt. Logt elke verandering, bv.
 `bocht LINKS over 2.8 m (+90°); draait nu: geen`.
 
-**signal_manager** (`my_bot/signal_manager/`: sources → `RobotFacts` → actuators):
+**signal_manager** (`my_bot/nodes/signal_manager/`: sources → `RobotFacts` → actuators):
 
 | Uitgang | Waarde | Wanneer |
 |---|---|---|
-| `/indicators` | `gevaar` | blokkade, koppelen aan de kar (`dock_cart`, vanaf 1,4 m voor de kar), `WAITING_OPERATOR`/`ERROR`, of tijdens het rijden een bron die wegvalt |
+| `/indicators` | `gevaar` | blokkade, koppelen aan de kar (`dock_cart`, vanaf het meten bij het waypoint), `WAITING_OPERATOR`/`ERROR`, of tijdens het rijden een bron die wegvalt |
 | | `links` / `rechts` | onderweg: de komende bocht; binnen `at_turn_m` (0,5 m): de echte draairichting. Brandt `hold_s` (1 s) na |
 | | `uit` | anders |
 | `/buzzer_pattern` | `elke_5s` → `uit` | zolang de route geblokkeerd is |
 | | `enkel` | vertrek en aankomst (alleen bij `start_route`) |
 | | `dubbel` | `WAITING_OPERATOR` / `ERROR` |
 
-**hmi_bridge** (`my_bot/hmi_bridge/`) gebruikt dezelfde MQTT-topics als de oude bridge
+**hmi_bridge** (`my_bot/nodes/hmi_bridge/`) gebruikt dezelfde MQTT-topics als de oude bridge
 die op de HMI werkte:
 
 | Richting | MQTT-topic | Payload |
@@ -264,22 +327,38 @@ en `my_bot` bouwen.
 
 ## 7. Kaart maken met SLAM
 
-Alleen voor een nieuwe kaart. Zet `mode: mapping` in
-`config/mapper_params_online_async.yaml` en bouw opnieuw. Dan:
+Alleen voor een nieuwe kaart. Sluit eerst de Xbox-controller aan (de container ziet een
+later aangesloten controller niet). Dan, in een shell via `~/ros2_docker/start.sh`:
 
 ```bash
-ros2 launch my_bot launch_sim.launch.py                                   # Gazebo + robot
-ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true \
-  slam_params_file:=/ros2_ws/install/my_bot/share/my_bot/config/mapper_params_online_async.yaml
-rviz2 -d /ros2_ws/install/my_bot/share/my_bot/config/setup.rviz
+ros2 launch hospital_robot_bringup mapping.launch.py world:=hospital_aws.sdf yaw:=0.0
 ```
 
-Rij rustig (± 0,2–0,3 m/s) door alle gangen en eindig bij het startpunt. Opslaan
-terwijl SLAM nog draait, daarna `mode` weer op `localization`:
+Start Gazebo, slam_toolbox (mapping-modus), de controller en RViz; geen Nav2.
+`yaw:=0.0`: dan lopen de assen van de kaart gelijk met de wereld (zie opslaan).
+
+- **Rijden:** **X** ingedrukt houden, **linker stick** sturen; loslaten = stoppen.
+  Rustig (stick half, ± 0,2–0,3 m/s), RB (turbo) niet gebruiken.
+- Rij alle gangen en kamers in en eindig bij het startpunt (lus sluiten).
+- In RViz groeit de kaart (display **Kaart**, topic `/map`).
+- Controller doet niets? `ros2 topic hz /joy` moet ± 16 Hz geven; zo niet: controller
+  aansluiten en de launch opnieuw starten.
+
+Opslaan terwijl SLAM nog draait:
 
 ```bash
-ros2 run nav2_map_server map_saver_cli -f /ros2_ws/maps/ziekenhuis --ros-args -p use_sim_time:=true
+ros2 run nav2_map_server map_saver_cli -f /ros2_ws/maps/hospital_aws --ros-args -p use_sim_time:=true
 ```
+
+De kaart begint op de startpose van de robot. Tel in de `.yaml` de start-x en -y op bij
+`origin`, dan valt de kaart op de Gazebo-wereld (zoals `ziekenhuis`). Startpose per
+wereld: `HOSPITAL_START_POSE` in `launch/launch_sim.launch.py` (AWS: x −0.01, y 12.47);
+`ziekenhuis_merged`: 0, 0, dus niets aanpassen.
+
+**AWS-ziekenhuis** (`hospital_aws.sdf`) heeft de modellen van Amazon nodig, buiten git:
+`git clone -b ros2 https://github.com/aws-robotics/aws-robomaker-hospital-world
+/ros2_ws/src/aws-robomaker-hospital-world`, en de map `/ros2_ws/fuel_cache` moet
+bestaan (`mkdir -p`), anders blijft Gazebo hangen.
 
 ## 8. Behavior tree aanpassen
 

@@ -6,15 +6,13 @@ import os
 import threading
 import time
 
-from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import Point, PoseStamped, Twist
-from nav2_msgs.action import NavigateToPose
-from rclpy.action import ActionClient
+from geometry_msgs.msg import Point, Twist
 from rclpy.duration import Duration
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -23,7 +21,6 @@ from . import (
     stable_points, transform)
 from ..WaypointTaskServerBase import TaskResult, WaypointTaskServerBase
 
-APPROACH_M = 1.4          # Nav2 brengt het midden van de robot zover voor het kar-midden
 STAGE_M = 1.0             # daar precies op de as uitlijnen, dan recht naar binnen
 # Rest stuurt het rechtdoor naar binnen rijden bij (1 m tot de kar, convergeert in ~0,3 m).
 STAGE_TOL_Y, STAGE_TOL_TH = 0.02, math.radians(1.5)
@@ -35,7 +32,6 @@ STABLE_FRACTION = 0.3     # ... en alleen punten houden die in 30% ervan terugko
 SETTLE_S = 0.5            # na stoppen even wachten voor de eerste scan
 LANE_MARGIN = 0.02        # m: punten zo dicht bij de robot geven een waarschuwing
 LANE_BLOCK_POINTS = 5     # zoveel punten binnen de robotbreedte = obstakel: niet inrijden
-NAV_TIMEOUT_S = 180.0
 MAX_RANGE_M = 3.0
 LOOP_S = 0.05
 
@@ -56,7 +52,8 @@ class DockCarTask(WaypointTaskServerBase):
     midden onder de kar, yaw = rijrichting onder de kar. De robot rijdt erin vanaf de
     kant tegenover yaw.
 
-    1. Nav2 naar APPROACH_M voor de kar (grof: AMCL zit er decimeters naast).
+    1. Het waypoint met deze actie is de startplek: recht voor de kar, met de neus ernaartoe.
+       Er wordt niet eerst nog met Nav2 heen gereden: meten gebeurt waar hij staat.
     2. Stilstaan en de kar meten in een ROI rond de opgegeven plek (zie CartRoi): de vrije
        rijbaan, en links en rechts daarvan de voor- en achterwielen; het midden daartussen is
        de middellijn. Vanaf dan geldt de gemeten kar-pose (odom-frame), niet meer AMCL.
@@ -71,6 +68,8 @@ class DockCarTask(WaypointTaskServerBase):
     Elke meting wordt bewaard in ~/.ros/dock_cart_<tijd>.json (punten, verwachting, uitkomst).
 
     Vanaf stap 2 tot het einde staat docking/active op True (signal_manager: alarmlichten).
+    Gelukt: cart/set_attached (ModeManagerNode) gaat op True: kar-modus, Nav2 rekent met de kar.
+    Daarna wacht hij op de operator (operator/confirm, std_srvs/SetBool): false = mislukt.
     """
 
     def __init__(self, node, callback_group=None):
@@ -102,10 +101,20 @@ class DockCarTask(WaypointTaskServerBase):
         self._markers = node.create_publisher(
             MarkerArray, 'dock_cart/markers',
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
-        self._nav = ActionClient(node, NavigateToPose, 'navigate_to_pose',
-                                 callback_group=callback_group)
+        self._set_attached = node.create_client(SetBool, 'cart/set_attached',
+                                                callback_group=callback_group)
         node.create_subscription(LaserScan, '/laser_1/scan_filtered', self._on_scan, 10,
                                  callback_group=callback_group)
+        self._attached = False
+        self._exit = None          # (as-pose bij loskoppelen in odom, afstand): undock bezig
+        self._confirm = None       # threading.Event zolang op de operator gewacht wordt
+        self._confirmed = False
+        node.create_service(SetBool, 'operator/confirm', self._on_confirm,
+                            callback_group=callback_group)
+        node.create_subscription(
+            Bool, 'cart/attached', lambda m: setattr(self, '_attached', m.data),
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
+            callback_group=callback_group)
         self._lock = threading.Lock()
         self._scans = None         # lijst tijdens een meting, anders None
         self._cart = None          # gemeten pose van de kar (= doelpose) in odom
@@ -121,8 +130,6 @@ class DockCarTask(WaypointTaskServerBase):
             return TaskResult(False, 'dock_cart heeft params x, y (en yaw) nodig: kar in map')
         self._cancelled = cancelled
         try:
-            feedback('naar de startpositie voor de kar')
-            self._navigate(compose(target, (-APPROACH_M, 0.0, 0.0)))
             feedback('kar zoeken')
             self._docking.publish(Bool(data=True))
             try:
@@ -179,7 +186,9 @@ class DockCarTask(WaypointTaskServerBase):
                        f'hoek={math.degrees(th):+.2f} graden (odometrie t.o.v. de laatste meting)')
             if math.hypot(x, y) > FINAL_TOL_XY or abs(th) > FINAL_TOL_TH:
                 raise _Abort('te onnauwkeurig ' + message)
+            self._set_cart(True)
             self._log.info(message)
+            self._wait_for_operator(feedback, 'zit de kar goed vast?')
             return TaskResult(True, message)
         except _Abort as e:
             self._log.warn(f'dock_cart mislukt: {e}')
@@ -191,28 +200,102 @@ class DockCarTask(WaypointTaskServerBase):
                 self._scans = None
             self._cart = None
 
+    def undock(self, params, feedback, cancelled):
+        """Kar loskoppelen en recht achteruit onder de kar uit rijden (de kar is alleen aan
+        de voorkant open). Standaard terug naar de uitlijnplek van dock_cart, STAGE_M voor
+        de kar: daar stond hij al, dus die plek is vrij. params: distance (m, optioneel).
+
+        Eerst loskoppelen (mode_manager: modus normaal; Gazebo laat de kar los), anders
+        trekt de robot de kar mee. Achteruit op odometrie via cmd_vel: de lidar kijkt alleen
+        naar voren en de collision_monitor zou de kar-wielen als obstakel zien."""
+        try:
+            distance = float(params.get('distance', STAGE_M + self._extra))
+        except (TypeError, ValueError):
+            return TaskResult(False, 'undock_cart: distance moet een getal zijn (m)')
+        if not 0.0 < distance <= 2.0:
+            return TaskResult(False, f'undock_cart: distance {distance} m, moet 0-2 m zijn')
+        self._cancelled = cancelled
+        try:
+            if self._exit is not None and not self._attached and self._on_exit_line():
+                # Vorige keer onderbroken (geannuleerd, fout): kar is al los, de robot staat
+                # nog (half) onder de kar. Afmaken naar hetzelfde eindpunt.
+                self._docking.publish(Bool(data=True))
+                self._log.info('undock_cart: onderbroken loskoppeling afmaken')
+            else:
+                self._exit = None
+                if not self._attached:
+                    raise _Abort('geen kar gekoppeld (cart/attached is False): niets los te koppelen')
+                self._docking.publish(Bool(data=True))
+                feedback('kar loskoppelen')
+                self._set_cart(False)
+                time.sleep(SETTLE_S)
+                # frame: de as van de robot nu, x vooruit; eindpunt distance erachter
+                self._exit = (self._axle(), distance)
+            feedback('achteruit onder de kar uit rijden')
+            self._cart, distance = self._exit
+            self._run(lambda: axis_cmd(self._rel(self._axle()), -distance))
+            self._exit = None
+            x, y, _ = self._rel(self._axle())
+            message = (f'losgekoppeld en {-x:.2f} m achteruit gereden '
+                       f'(opzij {1000 * y:+.1f} mm)')
+            self._log.info(message)
+            self._wait_for_operator(feedback, 'staat de kar goed los en vrij van de robot?')
+            return TaskResult(True, message)
+        except _Abort as e:
+            self._log.warn(f'undock_cart mislukt: {e}')
+            return TaskResult(False, str(e))
+        finally:
+            self._stop()
+            self._docking.publish(Bool(data=False))
+            self._cart = None
+
+    def _on_exit_line(self):
+        """Staat de robot nog op de lijn van de onderbroken loskoppeling? Is hij intussen
+        weggereden (met de hand, Nav2), dan niet blind naar het oude punt rijden."""
+        start, distance = self._exit
+        x, y, th = compose(inverse(start), self._axle())
+        return -distance - 0.05 <= x <= 0.05 and abs(y) <= 0.10 and abs(th) <= math.radians(10)
+
     # ── Stappen ───────────────────────────────────────────────────────────────
 
-    def _navigate(self, pose):
-        if not self._nav.wait_for_server(timeout_sec=5.0):
-            raise _Abort('Nav2 navigate_to_pose niet beschikbaar')
-        goal = NavigateToPose.Goal()
-        goal.pose = PoseStamped()
-        goal.pose.header.frame_id = 'map'
-        goal.pose.pose.position.x, goal.pose.pose.position.y = pose[0], pose[1]
-        goal.pose.pose.orientation.z = math.sin(pose[2] / 2)
-        goal.pose.pose.orientation.w = math.cos(pose[2] / 2)
-        handle = self._wait(self._nav.send_goal_async(goal), 10.0)
-        if not handle.accepted:
-            raise _Abort('Nav2 weigert het doel voor de kar')
-        result = handle.get_result_async()
+    def _wait_for_operator(self, feedback, question):
+        """Stilstaan tot de operator antwoordt via operator/confirm (std_srvs/SetBool):
+        true = goed, verder; false = niet goed: actie mislukt, de missie stopt."""
+        event = threading.Event()
+        with self._lock:
+            self._confirm = event
+        self._log.info(f'Wachten op de operator: {question} Antwoord: ros2 service call '
+                       '/operator/confirm std_srvs/srv/SetBool "{data: true}" (false = niet goed)')
+        feedback(f'wachten op de operator: {question}')
         try:
-            self._wait(result, NAV_TIMEOUT_S)
-        except _Abort:
-            handle.cancel_goal_async()
-            raise
-        if result.result().status != GoalStatus.STATUS_SUCCEEDED:
-            raise _Abort(f'Nav2 kwam niet bij de kar (status {result.result().status})')
+            while not event.wait(LOOP_S):
+                self._check_cancel()
+        finally:
+            with self._lock:
+                self._confirm = None
+        if not self._confirmed:
+            raise _Abort(f'operator: niet goed ({question})')
+
+    def _on_confirm(self, request, response):
+        with self._lock:
+            waiting = self._confirm is not None
+            if waiting:
+                self._confirmed = request.data
+                self._confirm.set()
+        response.success = waiting
+        response.message = (('goed: verder' if request.data else 'niet goed: missie stopt')
+                            if waiting else 'er wordt niet op de operator gewacht')
+        return response
+
+    def _set_cart(self, attached):
+        """mode_manager: met kar rekent Nav2 met de grote voetafdruk en filtert cart_mode de
+        kar-wielen uit de scan; zonder kar weer normaal."""
+        what = 'koppelen' if attached else 'loskoppelen'
+        if not self._set_attached.wait_for_service(timeout_sec=2.0):
+            raise _Abort(f'{what}: mode_manager niet bereikbaar (cart/set_attached)')
+        response = self._wait(self._set_attached.call_async(SetBool.Request(data=attached)), 5.0)
+        if not response.success:
+            raise _Abort(f'{what}: mode_manager weigert: {response.message}')
 
     def _run(self, command):
         """command() geeft (v, w) of None (klaar); herhalen tot klaar."""
@@ -239,15 +322,21 @@ class DockCarTask(WaypointTaskServerBase):
         time.sleep(SETTLE_S)
         with self._lock:
             self._scans = []
-        deadline = time.monotonic() + 10.0
+        # ROS-tijd: in een trage simulatie komen de scans in wandtijd veel langzamer binnen.
+        clock = self._node.get_clock()
+        start, wall = clock.now(), time.monotonic()
+        deadline = start + Duration(seconds=10.0)
         while True:
             self._check_cancel()
             with self._lock:
                 if len(self._scans) >= SCANS:
                     scans, self._scans = self._scans, None
                     break
-            if time.monotonic() > deadline:
-                raise _Abort('geen lidarscans')
+            if clock.now() > deadline:
+                with self._lock:
+                    got = len(self._scans)
+                raise _Abort(f'geen lidarscans: {got} van {SCANS} in 10 s ROS-tijd '
+                             f'({time.monotonic() - wall:.0f} s wandtijd)')
             time.sleep(LOOP_S)
 
         per_scan = []
@@ -365,3 +454,14 @@ class DockCarTask(WaypointTaskServerBase):
             if time.monotonic() > deadline:
                 raise _Abort('time-out')
         return future.result()
+
+
+class UndockCarTask(WaypointTaskServerBase):
+    """Actie undock_cart: zie DockCarTask.undock (zelfde parameters, cmd_vel en tf)."""
+
+    def __init__(self, dock: DockCarTask):
+        super().__init__('undock_cart')
+        self._dock = dock
+
+    def execute(self, params, feedback, cancelled):
+        return self._dock.undock(params, feedback, cancelled)

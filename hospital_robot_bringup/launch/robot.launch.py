@@ -17,7 +17,7 @@ Real robot: hospital navigation stack without Gazebo and RViz.
 
 Starts AMCL on the given map, Nav2 with the hospital behavior trees
 (navigation.launch.py, config/nav2_params_robot.yaml), the route_manager, the
-MissionManagerNode, the turn_detector, the signal_manager and optionally the HMI bridge
+MissionManagerNode, the turn_detector, the signal_manager, the mode_manager and cart_mode nodes and optionally the HMI bridge
 and the foxglove_bridge.
 
 Expects the robot platform (EZ-Wheel / EZ-Way) to provide the hardware side:
@@ -30,11 +30,18 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+import yaml
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from nav2_common.launch import RewrittenYaml
+
+# Echte kar en robot in meter, gedeeld door dock_cart, mode_manager en cart_mode.
+CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
+CART_WIDTH = 0.860      # buitenmaat kar dwars
+DRIVE_IN_EXTRA = 0.30   # gedockt: base_link zoveel voorbij het kar-midden
 
 
 def _include(package, launch_file, arguments):
@@ -44,6 +51,26 @@ def _include(package, launch_file, arguments):
         launch_arguments=arguments.items())
 
 
+def _localization(context, params_file):
+    """
+    Start AMCL op de kaart, met de startpositie van die kaart.
+
+    'initial_pose: [x, y, yaw]' in de map-yaml (map_server negeert die regel). Zonder die
+    regel: initial_pose uit params_file.
+    """
+    with open(LaunchConfiguration('map').perform(context)) as f:
+        pose = yaml.safe_load(f).get('initial_pose')
+    if pose is not None:
+        if len(pose) != 3:
+            raise ValueError(f'initial_pose in de map-yaml moet [x, y, yaw] zijn, niet {pose}')
+        params_file = RewrittenYaml(source_file=params_file, convert_types=True, param_rewrites={
+            f'amcl.ros__parameters.initial_pose.{key}': str(float(value))
+            for key, value in zip(('x', 'y', 'yaw'), pose)})
+    return [_include('my_bot', 'localization_launch.py', {
+        'map': LaunchConfiguration('map'),
+        'params_file': params_file,
+        'use_sim_time': 'false',
+    })]
 def _route_manager(context):
     # Without routes_file: maps/<name>.yaml -> maps/routes/<name>_routes.yaml. A missing
     # file just means no routes yet; route_draft/save creates it.
@@ -83,11 +110,7 @@ def generate_launch_description():
             'hmi_start_route', default_value='bruh',
             description='Route started by the HMI start button (empty: button does nothing)'),
 
-        _include('my_bot', 'localization_launch.py', {
-            'map': LaunchConfiguration('map'),
-            'params_file': params_file,
-            'use_sim_time': 'false',
-        }),
+        OpaqueFunction(function=_localization, args=[params_file]),
         _include('hospital_robot_bringup', 'navigation.launch.py', {
             'params_file': params_file,
             'timing_file': LaunchConfiguration('timing_file'),
@@ -108,16 +131,38 @@ def generate_launch_description():
             output='screen',
             # Maten van de echte kar en robot in meter. Uitleg: WaypointTaskNode.py.
             parameters=[{
-                'dock_cart.cart_length': 0.70,   # buitenmaat kar in de rijrichting (ROI)
-                'dock_cart.cart_width': 0.845,   # buitenmaat kar dwars (ROI)
+                'dock_cart.cart_length': CART_LENGTH,
+                'dock_cart.cart_width': CART_WIDTH,
                 'dock_cart.search_margin': 0.25, # ROI tot zover buiten de kar (AMCL-fout)
                 # Lidar ziet alleen de voorkant van de wielen: zoveel verder ligt het echte
                 # midden. 0.055 = ingemeten in Gazebo (zelfde wielen). NAMETEN op de echte kar:
                 # na het docken: staat de robot X cm te kort, tel X/100 erbij op.
                 'dock_cart.depth_offset': 0.055,
                 'dock_cart.robot_half_width': 0.275,  # halve breedte robot (buitenkant wielen)
-                'dock_cart.drive_in_extra': 0.30, # m: base_link zoveel voorbij het kar-midden
+                'dock_cart.drive_in_extra': DRIVE_IN_EXTRA,
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
+            }]),
+        Node(
+            package='my_bot', executable='ModeManagerNode.py', name='mode_manager', output='screen',
+            # Navigatiemodus (normaal / kar) uit modes_robot.yaml. Uitleg: ModeManagerNode.py.
+            parameters=[{
+                'modes_file': os.path.join(
+                    get_package_share_directory('my_bot'), 'config', 'modes_robot.yaml'),
+                'cart_length': CART_LENGTH,
+                'cart_width': CART_WIDTH,
+                'cart_center_x': -DRIVE_IN_EXTRA,
+                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
+                'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
+            }]),
+        Node(
+            package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
+            # Met kar: kar-wielen uit de scan voor Nav2. Uitleg: CartModeNode.py.
+            parameters=[{
+                'cart_length': CART_LENGTH,
+                'cart_width': CART_WIDTH,
+                'cart_center_x': -DRIVE_IN_EXTRA,
+                'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
+                'fov_deg': 220.0,       # kijkhoek scan voor Nav2 (lidar zelf: 264 graden)
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

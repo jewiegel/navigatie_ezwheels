@@ -56,7 +56,7 @@ def register_tasks(registry: TaskRegistry) -> None:
     registry.register('spin', Spin, 'spin', lambda p: Spin.Goal(
         target_yaw=float(p.get('angle', 2 * math.pi)), time_allowance=_duration(30.0)))
     # Eigen acties (WaypointTaskNode): params gaan ongewijzigd mee als JSON.
-    for name in ('dock_cart',):
+    for name in ('dock_cart', 'undock_cart'):
         registry.register(name, WaypointTask, name,
                           lambda p: WaypointTask.Goal(params_json=json.dumps(p)))
 

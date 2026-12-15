@@ -9,7 +9,7 @@ import sys
 import unittest
 from types import SimpleNamespace
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot', 'nodes')))
 
 from sensor_msgs.msg import BatteryState  # noqa: E402
 from std_msgs.msg import Bool, String  # noqa: E402

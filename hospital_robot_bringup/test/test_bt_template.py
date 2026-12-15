@@ -24,6 +24,7 @@ from hospital_robot_bringup.bt_template import (
 import pytest
 import yaml
 
+TEST_VALUES = {'progress_timeout_s': 12.5, 'blockade_grace_s': 2.5, 'blockade_wait_s': 7.5}
 TEST_VALUES = {'progress_timeout_s': 12.5, 'blockade_wait_s': 7.5, 'blockade_attempts': 4}
 HOSPITAL_PLUGINS = [
     'hospital_robot_publish_blocked_bt_node',
@@ -33,6 +34,8 @@ HOSPITAL_PLUGINS = [
 ]
 GENERIC_ATTRIBUTES = {'name', 'ID'}
 # Built-in BehaviorTree.CPP nodes are not in the plugin model; their ports used in the tree:
+BUILTIN_PORTS = {'RetryUntilSuccessful': {'num_attempts'},
+                 'BlackboardCheckString': {'value_A', 'value_B', 'return_on_mismatch'}}
 BUILTIN_PORTS = {
     'RetryUntilSuccessful': {'num_attempts'},
     'SetBlackboard': {'output_key', 'value'},
@@ -64,6 +67,15 @@ def test_render_fills_all_placeholders(template):
     rendered = render_bt(_template(template), TEST_VALUES)
     assert '${' not in rendered
     root = ET.fromstring(rendered)
+    # Eerst de korte wachttijd voor 'geblokkeerd', dan die van de blokkadeprocedure.
+    assert [w.get('wait_duration') for w in root.iter('Wait')] == ['2.5', '7.5']
+    # Never gives up: every retry loop is infinite.
+    assert {n.get('num_attempts') for n in root.iter('RetryUntilSuccessful')} == {'-1'}
+
+
+def test_render_fails_on_missing_key():
+    with pytest.raises(KeyError, match='blockade_grace_s'):
+        render_bt(_template(), {'progress_timeout_s': 1.0})
     assert root.find('.//Wait').get('wait_duration') == '7.5'
     retries = {n.get('name'): n.get('num_attempts') for n in root.iter('RetryUntilSuccessful')}
     # Gives up after N tries to clear one blockade, or after N blockades in one goal.

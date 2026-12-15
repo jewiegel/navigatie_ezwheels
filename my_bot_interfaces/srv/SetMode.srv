@@ -1,0 +1,5 @@
+# Navigatiemodus kiezen (ModeManagerNode): naam uit modes.yaml, bv. normaal of kar.
+string mode
+---
+bool success
+string message

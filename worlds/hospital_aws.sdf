@@ -1,9 +1,9 @@
 <sdf version='1.9'>
   <world name='hospital'>
-    <physics name='1ms' type='ignored'>
-      <max_step_size>0.001</max_step_size>
+    <physics name='4ms' type='ignored'>
+      <max_step_size>0.004</max_step_size>
       <real_time_factor>1</real_time_factor>
-      <real_time_update_rate>1000</real_time_update_rate>
+      <real_time_update_rate>250</real_time_update_rate>
     </physics>
     <plugin filename="libignition-gazebo-sensors-system.so"
         name="ignition::gazebo::systems::Sensors">
@@ -854,6 +854,34 @@
         <uri>model://ParkingTrolleyMin_exact</uri>
         <static>true</static>
         <pose>0.715846 -17.1496 -0.000121 -1e-06 -0 0</pose>
+      </include>
+    </model>
+    <model name="PatientFSit_1">
+      <include>
+        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/PatientFSit</uri>
+        <static>true</static>
+        <pose>-10.8902 9.18683 0.228965 0 -0 1.58161</pose>
+      </include>
+    </model>
+    <model name="MaleVisitorOnPhone_1">
+      <include>
+        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/MaleVisitorOnPhone</uri>
+        <static>true</static>
+        <pose>-0.760316 7.58474 0 0 0 -1.14974</pose>
+      </include>
+    </model>
+    <model name="FemaleVisitor_1">
+      <include>
+        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/FemaleVisitor</uri>
+        <static>true</static>
+        <pose>0.416835 7.44353 0 0 -0 0</pose>
+      </include>
+    </model>
+    <model name="Scrubs_6">
+      <include>
+        <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Scrubs</uri>
+        <static>true</static>
+        <pose>-1.29468 -20.4093 0 0 0 -1.51066</pose>
       </include>
     </model>
     <model name="aws_robomaker_hospital_curtain_open_01_1">
