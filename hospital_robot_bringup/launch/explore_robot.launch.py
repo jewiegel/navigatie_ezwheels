@@ -94,6 +94,18 @@ def generate_launch_description():
             name='frontier_explorer', output='screen',
             parameters=[os.path.join(my_bot, 'config', 'frontier_explorer_params.yaml'),
                         {'use_sim_time': False, 'robot_base_frame': ROBOT_FRAME}]),
+        # Modus exploratie (modes_robot.yaml): ExplorationFollowPath, exacte robotvorm.
+        Node(
+            package='my_bot', executable='ModeManagerNode.py', name='mode_manager', output='screen',
+            parameters=[{
+                'modes_file': os.path.join(my_bot, 'config', 'modes_robot.yaml'),
+                'default_mode': 'exploratie',
+                'robot_radius': 0.22,   # als in robot.launch.py (alleen voor de kar-footprint)
+            }]),
+        # /laser_1/scan_nav voor collision_monitor (costmaps: FRONT_SCAN, zie boven).
+        Node(
+            package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
+            parameters=[{'fov_deg': 220.0}]),   # als in robot.launch.py
         Node(package='my_bot', executable='PlanVizNode.py', name='plan_viz', output='screen'),
         Node(
             package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge',

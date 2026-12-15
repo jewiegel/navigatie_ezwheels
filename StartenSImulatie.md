@@ -411,3 +411,15 @@ niets over de werking.
 
 | Gemaakte kaart opslaan door: "ros2 run nav2_map_server map_saver_cli -f /ros2_ws/maps/ziekenhuis_explored" |
 
+Eerst eenmalig: `frontier-exploration-ros2` klonen en bouwen met `install_exploration.sh`
+(staat in `colcon_defaults.yaml`, dus daarna bouwt `colcon build` hem gewoon mee).
+
+De launch zet de mode_manager in modus **exploratie** (`config/modes.yaml`):
+GridBased + **ExplorationFollowPath** (MPPI, mag kort achteruit), de exacte robotvorm
+(lokaal de echte vorm, globaal de rechthoek eromheen) en inflation 0.8/1.5. Nav2 rijdt met de
+ziekenhuis-BT en `explore_timing.yaml`: na `blockade_attempts` pogingen volgt ABORTED en
+kiest frontier_explorer een andere frontier. Controleren:
+`ros2 topic echo /hospital/controller_selector` → `ExplorationFollowPath`.
+Wisselen naar `normaal` of `kar` wordt geweigerd zolang slam_toolbox de lokalisatie doet
+(dat is geen lifecycle-node); voor normaal rijden de sim opnieuw starten met `sim.launch.py`.
+

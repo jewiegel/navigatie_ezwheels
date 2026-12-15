@@ -134,7 +134,7 @@ controller_server:
     failure_tolerance: 0.3
     progress_checker_plugin: "progress_checker"
     goal_checker_plugins: ["general_goal_checker", "cart_goal_checker"] # "precise_goal_checker"
-    controller_plugins: ["FollowPath", "CartFollowPath"]
+    controller_plugins: ["FollowPath", "CartFollowPath", "ExplorationFollowPath"]
 
     # Progress checker parameters
     progress_checker:
@@ -238,9 +238,11 @@ controller_server:
                          threshold_to_consider: 1.4}
       PathAngleCritic: {enabled: true, cost_power: 1, cost_weight: 2.0, offset_from_furthest: 4,
                         threshold_to_consider: 1.0, max_angle_to_furthest: 1.0, mode: 2}
-    # MPPI: samplet trajecten over ~2,8 s met de volledige footprint, mag kort achteruit.
-    # Zo vindt hij zelf "stukje achteruit, dan draaien" (achteras uit het midden), beide kanten op.
-    FollowPath:
+
+    # Exploratie (mode_manager modus "exploratie", met slam_toolbox): MPPI samplet trajecten over
+    # ~2,8 s met de exacte footprint en mag kort achteruit, zodat hij zelf "stukje achteruit,
+    # dan draaien" vindt in onbekende smalle ruimtes. Robuuster dan DWB bij een verspringende SLAM-kaart.
+    ExplorationFollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       time_steps: 56
       model_dt: 0.05
@@ -320,6 +322,7 @@ controller_server:
 local_costmap:
   local_costmap:
     ros__parameters:
+      transform_tolerance: 1.0   # slam_toolbox: map->odom loopt achter
       update_frequency: 5.0
       publish_frequency: 2.0
       global_frame: odom
@@ -329,17 +332,14 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      # 16-hoek om straal 0.35 (= mode_manager zonder kar), geen robot_radius: met robot_radius toetsen
+      # 16-hoek om straal 0.35 (= footprint van modus normaal in modes*.yaml; mode_manager zet die van de actieve modus), geen robot_radius: met robot_radius toetsen
       # Smac en RPP alleen het middelpunt, ook als mode_manager de karvoetafdruk publiceert.
       footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
-      transform_tolerance: 1.0
-      # Exacte omtrek uit description/*.xacro (romp, wielen, lidar), in base_link.
-      footprint: "[[0.22, 0.0], [0.205, 0.035], [0.17, 0.05], [0.12, 0.05], [0.12, 0.2], [0.1, 0.2], [0.1, 0.245], [-0.1, 0.245], [-0.1, 0.2], [-0.38, 0.2], [-0.38, -0.2], [-0.1, -0.2], [-0.1, -0.245], [0.1, -0.245], [0.1, -0.2], [0.12, -0.2], [0.12, -0.05], [0.17, -0.05], [0.205, -0.035]]"
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 1.5
-        inflation_radius: 0.8
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.55
       voxel_layer:
         plugin: "nav2_costmap_2d::VoxelLayer"
         enabled: True
@@ -368,19 +368,16 @@ local_costmap:
 global_costmap:
   global_costmap:
     ros__parameters:
+      transform_tolerance: 1.0   # slam_toolbox: map->odom loopt achter
       update_frequency: 1.0
       publish_frequency: 1.0
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: True
-      # 16-hoek om straal 0.35 (= mode_manager zonder kar), geen robot_radius: met robot_radius toetsen
+      # 16-hoek om straal 0.35 (= footprint van modus normaal in modes*.yaml; mode_manager zet die van de actieve modus), geen robot_radius: met robot_radius toetsen
       # Smac en RPP alleen het middelpunt, ook als mode_manager de karvoetafdruk publiceert.
       footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
-      # Rechthoek om de exacte omtrek: de neus maakt de inscribed radius anders 0.13 m en dan
-      # plant NavFn door gaten waar de robot niet past. MPPI (local costmap) houdt de exacte vorm.
-      footprint: "[[0.22, 0.245], [0.22, -0.245], [-0.38, -0.245], [-0.38, 0.245]]"
       resolution: 0.05
-      transform_tolerance: 1.0
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       obstacle_layer:
@@ -402,8 +399,8 @@ global_costmap:
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 1.5
-        inflation_radius: 0.8
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.55
       always_send_full_costmap: True
 
 map_server:

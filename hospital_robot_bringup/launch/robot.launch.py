@@ -152,7 +152,7 @@ def generate_launch_description():
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
-                'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
+                'robot_radius': 0.22,   # kar-footprint minstens zo groot als de robot
             }]),
         Node(
             package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',

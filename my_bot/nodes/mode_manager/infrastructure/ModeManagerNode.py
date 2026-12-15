@@ -22,8 +22,10 @@ Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   cart_length, cart_width  buitenmaat kar                                     (0.70, 0.845)
   cart_center_x            kar-midden t.o.v. base_link = -dock_cart.drive_in_extra  (0.0)
   footprint_margin         marge om de kar in de voetafdruk voor Nav2           (0.13)
-  robot_radius             straal van de footprint zonder kar, als in de Nav2-params (0.22)
+  robot_radius             minimale halve maat van de kar-footprint (robot zelf)  (0.22)
+                           Footprints zonder kar staan per modus in modes_file.
   attached                 beginstand: True = start met de kar al gekoppeld    (False)
+  default_mode             overschrijft default_mode uit modes_file, bv. exploratie ('' = file)
 """
 import os
 
@@ -35,10 +37,10 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
 
-from cart_mode import CartGeometry, circle_footprint
+from cart_mode import CartGeometry
 from my_bot_interfaces.srv import SetMode
 from mode_manager.application import CartCoupled, ModeManager
-from mode_manager.domain import FootprintType, Result
+from mode_manager.domain import Result
 from mode_manager.infrastructure.LifecycleLocalizationSwitcher import LifecycleLocalizationSwitcher
 from mode_manager.infrastructure.Nav2Configurator import Nav2Configurator
 from mode_manager.infrastructure.ProfileLoader import ProfileLoader
@@ -58,14 +60,13 @@ class ModeManagerNode(Node):
         cart = CartGeometry(param('cart_length', 0.70), param('cart_width', 0.845),
                             param('cart_center_x', 0.0), param('footprint_margin', 0.13))
         robot_radius = param('robot_radius', 0.22)
-        footprints = {FootprintType.ROBOT: circle_footprint(robot_radius),
-                      FootprintType.CART: cart.footprint(robot_radius)}
+        default_mode = param('default_mode', '') or config.default_mode
 
         self._cart = Ros2CartMonitor(self)
         self._manager = ModeManager(
-            config.profiles, config.default_mode, config.cart_mode,
+            config.profiles, default_mode, config.cart_mode,
             preconditions=[CartCoupled(self._cart)],
-            nav=Nav2Configurator(self, footprints),
+            nav=Nav2Configurator(self, cart.footprint(robot_radius)),
             localization=LifecycleLocalizationSwitcher(self, config.localization_nodes))
         self._mode_pub = self.create_publisher(
             String, 'mode', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))

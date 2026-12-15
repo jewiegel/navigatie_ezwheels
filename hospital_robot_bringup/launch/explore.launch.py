@@ -14,6 +14,9 @@
 
 """
 Frontier-exploratie in Gazebo: slam_toolbox (mapping), Nav2 en frontier_explorer.
+mode_manager start in modus exploratie (modes.yaml): GridBased + ExplorationFollowPath (MPPI),
+exacte robotvorm, inflation 0.8/1.5. Ziekenhuis-BT met explore_timing.yaml: na
+blockade_attempts ABORTED, zodat frontier_explorer een andere frontier kiest.
 Start exploratie met: ros2 run frontier_exploration_ros2 frontier_exploration_ctl start
 """
 
@@ -44,7 +47,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'timing_file',
             default_value=os.path.join(
-                get_package_share_directory('hospital_robot_bringup'), 'config', 'timing.yaml'),
+                get_package_share_directory('hospital_robot_bringup'), 'config',
+                'explore_timing.yaml'),
             description='Timing parameters (navigation.*)'),
         DeclareLaunchArgument(
             'world', default_value='ziekenhuis_merged.sdf',
@@ -69,11 +73,20 @@ def generate_launch_description():
                 'use_sim_time': 'true',
                 'slam_params_file': os.path.join(my_bot, 'config', 'mapper_params_explore.yaml'),
             }),
-            # Standaard Nav2-BT (met spin/backup en abort), niet de hospital-BT die nooit opgeeft.
-            _include('my_bot', 'navigation_launch.py', {
-                'params_file': os.path.join(my_bot, 'config', 'nav2_params.yaml'),
+            _include('hospital_robot_bringup', 'navigation.launch.py', {
+                'timing_file': LaunchConfiguration('timing_file'),
                 'use_sim_time': 'true',
             }),
+            Node(
+                package='my_bot', executable='ModeManagerNode.py', name='mode_manager',
+                output='screen', parameters=[{
+                    'use_sim_time': True, 'default_mode': 'exploratie',
+                    'robot_radius': 0.35,   # als in sim.launch.py (alleen voor de kar-footprint)
+                }]),
+            # /laser_1/scan_nav voor de costmaps en collision_monitor.
+            Node(
+                package='my_bot', executable='CartModeNode.py', name='cart_mode',
+                output='screen', parameters=[{'use_sim_time': True}]),
             Node(
                 package='frontier_exploration_ros2', executable='frontier_explorer',
                 name='frontier_explorer', output='screen',

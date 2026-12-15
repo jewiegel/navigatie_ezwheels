@@ -50,7 +50,7 @@ def _cart(context):
             package='my_bot', executable='ModeManagerNode.py', name='mode_manager',
             output='screen', parameters=[{
                 'use_sim_time': True, 'attached': with_cart,
-                'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
+                'robot_radius': 0.35,   # kar-footprint minstens zo groot als de robot (sim-model)
                 # modes_file: standaard config/modes.yaml (inflation als in nav2_params.yaml)
             }]),
         Node(

@@ -2,7 +2,9 @@
 """LifecycleLocalizationSwitcher: wisselt van lokalisatie door lifecycle-nodes uit en aan te zetten.
 
   client  /<node>/change_state  (lifecycle_msgs/ChangeState)  per node uit localization_nodes
-          in modes.yaml: eerst die van de oude soort deactivate, dan die van de nieuwe activate
+          in modes.yaml: eerst die van de oude soort deactivate, dan die van de nieuwe activate.
+          Is één van die services er niet (bv. slam_toolbox: geen lifecycle-node, of niet
+          gestart), dan wordt niets omgezet: de oude lokalisatie blijft draaien.
 
 Wacht op de antwoorden: de node moet met een MultiThreadedExecutor draaien (zie ModeManagerNode).
 """
@@ -33,6 +35,10 @@ class LifecycleLocalizationSwitcher(LocalizationSwitcher):
         # shortcut: een node onder een lifecycle_manager met bond (zoals amcl nu) ziet deactivate
         # als uitval en zet de hele groep uit; bij een tweede soort die nodes een eigen
         # lifecycle_manager zonder bond geven (bond_timeout: 0.0), of via die manager schakelen.
+        for name in self._nodes.get(source, []) + self._nodes.get(target, []):
+            if not self._client(name).wait_for_service(timeout_sec=2.0):
+                return Result.fail(f'{name}/change_state niet bereikbaar: lokalisatie blijft '
+                                   f'{source.value}')
         for name in self._nodes.get(source, []):
             result = self._change_state(name, Transition.TRANSITION_DEACTIVATE)
             if not result.success:
@@ -43,11 +49,14 @@ class LifecycleLocalizationSwitcher(LocalizationSwitcher):
                 return result
         return Result.ok(f'lokalisatie {source.value} -> {target.value}')
 
-    def _change_state(self, name: str, transition: int) -> Result:
+    def _client(self, name: str):
         if name not in self._clients:
             self._clients[name] = self._node.create_client(
                 ChangeState, f'/{name}/change_state', callback_group=self._group)
-        client = self._clients[name]
+        return self._clients[name]
+
+    def _change_state(self, name: str, transition: int) -> Result:
+        client = self._client(name)
         if not client.wait_for_service(timeout_sec=2.0):
             return Result.fail(f'{name}/change_state niet bereikbaar')
         done = threading.Event()

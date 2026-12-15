@@ -6,6 +6,8 @@ import yaml
 
 from mode_manager.domain import FootprintType, LocalizationType, ModeProfile
 
+COSTMAPS = ('local_costmap', 'global_costmap')
+
 KEYS = {'planner', 'controller', 'goal_checker', 'footprint', 'inflation', 'localization'}
 
 
@@ -43,9 +45,24 @@ class ProfileLoader:
         if missing:
             raise ValueError(f'modus {name}: ontbreekt {sorted(missing)}')
         radius, scaling = spec['inflation']
+        footprint, polygons = ProfileLoader._footprint(name, spec['footprint'])
         return ModeProfile(
             name=name, planner=spec['planner'], controller=spec['controller'],
-            goal_checker=spec['goal_checker'], footprint=FootprintType(spec['footprint']),
+            goal_checker=spec['goal_checker'], footprint=footprint, polygons=polygons,
             inflation_radius=float(radius), cost_scaling_factor=float(scaling),
             localization=LocalizationType(spec['localization']),
             preconditions=tuple(spec.get('preconditions', ())))
+
+    @staticmethod
+    def _footprint(name: str, spec) -> tuple[FootprintType, tuple]:
+        """'cart', één lijst hoekpunten (beide costmaps) of {local_costmap: .., global_costmap: ..}."""
+        if spec == FootprintType.CART.value:
+            return FootprintType.CART, ()
+        per_costmap = spec if isinstance(spec, dict) else dict.fromkeys(COSTMAPS, spec)
+        if not isinstance(spec, (list, dict)) or set(per_costmap) != set(COSTMAPS):
+            raise ValueError(f'modus {name}: footprint moet cart, een lijst [[x, y], ...] of '
+                             f'{{local_costmap: .., global_costmap: ..}} zijn')
+        polygons = tuple(tuple((float(x), float(y)) for x, y in per_costmap[c]) for c in COSTMAPS)
+        if any(len(points) < 3 for points in polygons):
+            raise ValueError(f'modus {name}: footprint heeft minstens 3 hoekpunten nodig')
+        return FootprintType.POLYGON, polygons
