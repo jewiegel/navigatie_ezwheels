@@ -48,6 +48,7 @@ install(PROGRAMS
   my_bot/nodes/CartModeNode.py
   my_bot/nodes/mode_manager/infrastructure/ModeManagerNode.py
   my_bot/nodes/SimCartCouplerNode.py
+  my_bot/nodes/PlanVizNode.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

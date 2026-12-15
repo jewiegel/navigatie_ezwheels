@@ -1,0 +1,7 @@
+# Timing bij verkennen (explore_robot.launch.py); de ziekenhuisstack gebruikt timing.yaml.
+# Geen pad is bij verkennen meestal een onbereikbare frontier, niet een persoon die wegloopt:
+# kort wachten, snel opgeven, zodat frontier_explorer een andere frontier kiest.
+navigation:
+  progress_timeout_s: 10.0   # controller_server progress checker: movement_time_allowance
+  blockade_wait_s: 3.0       # BT blockade procedure: wait after clearing costmaps before checking for a free path
+  blockade_attempts: 2       # BT: give up (goal ABORTED) after this many clear -> wait -> plan tries, or this many blockades in one goal

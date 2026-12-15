@@ -25,6 +25,7 @@ import pytest
 import yaml
 
 TEST_VALUES = {'progress_timeout_s': 12.5, 'blockade_grace_s': 2.5, 'blockade_wait_s': 7.5}
+TEST_VALUES = {'progress_timeout_s': 12.5, 'blockade_wait_s': 7.5, 'blockade_attempts': 4}
 HOSPITAL_PLUGINS = [
     'hospital_robot_publish_blocked_bt_node',
     'hospital_robot_is_path_blocked_bt_node',
@@ -35,6 +36,11 @@ GENERIC_ATTRIBUTES = {'name', 'ID'}
 # Built-in BehaviorTree.CPP nodes are not in the plugin model; their ports used in the tree:
 BUILTIN_PORTS = {'RetryUntilSuccessful': {'num_attempts'},
                  'BlackboardCheckString': {'value_A', 'value_B', 'return_on_mismatch'}}
+BUILTIN_PORTS = {
+    'RetryUntilSuccessful': {'num_attempts'},
+    'SetBlackboard': {'output_key', 'value'},
+    'BlackboardCheckString': {'value_A', 'value_B', 'return_on_mismatch'},
+}
 
 
 TEMPLATES = ['hospital_navigate.xml.in', 'hospital_navigate_to_pose.xml.in']
@@ -70,6 +76,15 @@ def test_render_fills_all_placeholders(template):
 def test_render_fails_on_missing_key():
     with pytest.raises(KeyError, match='blockade_grace_s'):
         render_bt(_template(), {'progress_timeout_s': 1.0})
+    assert root.find('.//Wait').get('wait_duration') == '7.5'
+    retries = {n.get('name'): n.get('num_attempts') for n in root.iter('RetryUntilSuccessful')}
+    # Gives up after N tries to clear one blockade, or after N blockades in one goal.
+    assert retries == {'KeepNavigating': '4', 'WaitUntilClear': '4'}
+
+
+def test_render_fails_on_missing_key():
+    with pytest.raises(KeyError, match='blockade_wait_s'):
+        render_bt(_template(), {'progress_timeout_s': 1.0, 'blockade_attempts': 3})
 
 
 def test_render_fails_on_leftover_placeholder():
@@ -80,7 +95,7 @@ def test_render_fails_on_leftover_placeholder():
 def test_timing_file_missing_key(tmp_path):
     timing = tmp_path / 'timing.yaml'
     timing.write_text('navigation:\n  progress_timeout_s: 1.0\n')
-    with pytest.raises(KeyError, match='blockade_wait_s'):
+    with pytest.raises(KeyError, match='blockade_wait_s, blockade_attempts'):
         load_navigation_timing(str(timing))
 
 

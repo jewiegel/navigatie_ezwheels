@@ -71,6 +71,17 @@ def _localization(context, params_file):
         'params_file': params_file,
         'use_sim_time': 'false',
     })]
+def _route_manager(context):
+    # Without routes_file: maps/<name>.yaml -> maps/routes/<name>_routes.yaml. A missing
+    # file just means no routes yet; route_draft/save creates it.
+    routes_file = LaunchConfiguration('routes_file').perform(context)
+    if not routes_file:
+        map_file = LaunchConfiguration('map').perform(context)
+        name = os.path.splitext(os.path.basename(map_file))[0]
+        routes_file = os.path.join(os.path.dirname(map_file), 'routes', f'{name}_routes.yaml')
+    return [Node(
+        package='my_bot', executable='RouteManagerServer.py', name='route_manager',
+        output='screen', parameters=[{'routes_file': routes_file}])]
 
 
 def generate_launch_description():
@@ -79,11 +90,11 @@ def generate_launch_description():
     return LaunchDescription([
         # No default on purpose: the robot must use a map of the real building.
         DeclareLaunchArgument('map', description='Map yaml of the real building for AMCL'),
-        # No default either: one in install/ is overwritten by the next build, losing saved
-        # routes. Use an absolute path next to the map, e.g. /maps/<site>/routes.yaml.
+        # Not in install/: that is overwritten by the next build, losing saved routes.
         DeclareLaunchArgument(
-            'routes_file',
-            description='Routes file of the route_manager (read and written), absolute path'),
+            'routes_file', default_value='',
+            description='Routes file of the route_manager (read and written), absolute path. '
+                        'Empty: <map dir>/routes/<map name>_routes.yaml'),
         DeclareLaunchArgument(
             'timing_file',
             default_value=os.path.join(
@@ -105,9 +116,7 @@ def generate_launch_description():
             'timing_file': LaunchConfiguration('timing_file'),
             'use_sim_time': 'false',
         }),
-        Node(
-            package='my_bot', executable='RouteManagerServer.py', name='route_manager',
-            output='screen', parameters=[{'routes_file': LaunchConfiguration('routes_file')}]),
+        OpaqueFunction(function=_route_manager),
         Node(
             package='my_bot', executable='MissionManagerNode.py', name='mission_manager',
             output='screen'),
