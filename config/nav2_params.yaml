@@ -203,7 +203,7 @@ controller_server:
       # baan (hele voetafdruk) en volgt ook achteruit-stukken van CartPlanner; RPP stopte alleen.
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
-      time_steps: 56
+      time_steps: 28
       model_dt: 0.1
       batch_size: 2000
       iteration_count: 1
@@ -245,7 +245,7 @@ controller_server:
     ExplorationFollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       time_steps: 28
-      model_dt: 0.05
+      model_dt: 0.1
       batch_size: 2000
       vx_std: 0.2
       vy_std: 0.0
