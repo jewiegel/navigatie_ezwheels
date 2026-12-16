@@ -18,6 +18,7 @@ from hmi_bridge.BuzzerPlayer import BuzzerPlayer  # noqa: E402
 from hmi_bridge.CommandWatchDog import CommandWatchDog  # noqa: E402
 from hmi_bridge.inputs.ModeInput import ModeInput  # noqa: E402
 from hmi_bridge.inputs.StartButtonInput import StartButtonInput  # noqa: E402
+from hmi_bridge.inputs.StartMappingInput import START_MAPPING, STOP_MAPPING, StartMappingInput  # noqa: E402
 from hmi_bridge.inputs.StopButtonInput import StopButtonInput  # noqa: E402
 from hmi_bridge.outputs.BatteryOutput import BatteryOutput  # noqa: E402
 from hmi_bridge.outputs.BuzzerOutput import BuzzerOutput  # noqa: E402
@@ -139,6 +140,19 @@ class TestInputs(unittest.TestCase):
         node = setup(stop)
         stop.on_message(b'1')
         self.assertEqual(node.calls[0][0], 'cancel_mission')
+
+    def test_mapping_register_alleen_bij_verandering(self):
+        mapping = StartMappingInput()
+        setup(mapping)
+        ran = []
+        mapping.run = ran.append
+        mapping.on_message(b'0')                        # na opstarten: navigatie draait al
+        mapping.on_message(b'1')
+        mapping.on_message(b'00001')                    # herhaald, D-register met vulnullen
+        mapping.on_message(b'x')
+        mapping.on_message(b'2')
+        mapping.on_message(b'0')
+        self.assertEqual(ran, [START_MAPPING, STOP_MAPPING])
 
     def test_modus_verzoek_volgens_ezway_api(self):
         mode = ModeInput('robot/service', 'SERVICE')
