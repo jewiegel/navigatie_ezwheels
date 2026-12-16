@@ -92,5 +92,9 @@ def generate_launch_description():
                 name='frontier_explorer', output='screen',
                 parameters=[os.path.join(my_bot, 'config', 'frontier_explorer_params.yaml'),
                             {'use_sim_time': True}]),
+            # Twee klikken "Publish Point" in RViz = virtuele muur in beide costmaps.
+            Node(
+                package='my_bot', executable='WallClickNode.py', name='wall_click',
+                output='screen', parameters=[{'use_sim_time': True}]),
         ]),
     ])

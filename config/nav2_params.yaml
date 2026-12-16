@@ -127,7 +127,7 @@ controller_server:
   ros__parameters:
     speed_limit_topic: "/speed_limit"
     use_sim_time: True
-    controller_frequency: 20.0
+    controller_frequency: 10.0
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.5
     min_theta_velocity_threshold: 0.001
@@ -204,7 +204,7 @@ controller_server:
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
       time_steps: 56
-      model_dt: 0.05
+      model_dt: 0.1
       batch_size: 2000
       iteration_count: 1
       vx_std: 0.2
@@ -244,7 +244,7 @@ controller_server:
     # dan draaien" vindt in onbekende smalle ruimtes. Robuuster dan DWB bij een verspringende SLAM-kaart.
     ExplorationFollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
-      time_steps: 56
+      time_steps: 28
       model_dt: 0.05
       batch_size: 2000
       vx_std: 0.2
@@ -335,7 +335,12 @@ local_costmap:
       # 16-hoek om straal 0.35 (= footprint van modus normaal in modes*.yaml; mode_manager zet die van de actieve modus), geen robot_radius: met robot_radius toetsen
       # Smac en RPP alleen het middelpunt, ook als mode_manager de karvoetafdruk publiceert.
       footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
-      plugins: ["voxel_layer", "inflation_layer"]
+      plugins: ["voxel_layer", "virtual_layer", "inflation_layer"]
+      virtual_layer:           # muren uit 2 klikken in RViz/Foxglove (WallClickNode)
+        plugin: "nav2_virtual_layer::VirtualLayer"
+        enabled: true
+        map_frame: map
+        line_thickness: 0.2
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
@@ -379,7 +384,12 @@ global_costmap:
       footprint: "[[0.357, 0.000], [0.330, 0.137], [0.252, 0.252], [0.137, 0.330], [0.000, 0.357], [-0.137, 0.330], [-0.252, 0.252], [-0.330, 0.137], [-0.357, 0.000], [-0.330, -0.137], [-0.252, -0.252], [-0.137, -0.330], [0.000, -0.357], [0.137, -0.330], [0.252, -0.252], [0.330, -0.137]]"
       resolution: 0.05
       track_unknown_space: true
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "virtual_layer", "inflation_layer"]
+      virtual_layer:           # muren uit 2 klikken in RViz/Foxglove (WallClickNode)
+        plugin: "nav2_virtual_layer::VirtualLayer"
+        enabled: true
+        map_frame: map
+        line_thickness: 0.2
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
