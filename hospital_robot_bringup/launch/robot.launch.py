@@ -29,9 +29,10 @@ run at the same time: it cannot load the hospital BT plugins.
 import os
 
 from ament_index_python.packages import get_package_share_directory
+from hospital_robot_bringup.start_pose import last_pose_file, start_pose
 from launch import LaunchDescription
-import yaml
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, LogInfo,
+                            OpaqueFunction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -53,24 +54,33 @@ def _include(package, launch_file, arguments):
 
 def _localization(context, params_file):
     """
-    Start AMCL op de kaart, met de startpositie van die kaart.
+    Start AMCL op de kaart, plus pose_saver.
 
-    'initial_pose: [x, y, yaw]' in de map-yaml (map_server negeert die regel). Zonder die
-    regel: initial_pose uit params_file.
+    Startpose: de laatst opgeslagen pose (<kaart>_last_pose.yaml naast de kaart, van
+    pose_saver; na uitval staat de robot zo weer ongeveer goed), anders 'initial_pose:
+    [x, y, yaw]' in de map-yaml (map_server negeert die regel), anders initial_pose uit
+    params_file. Weggezet of verkeerd? Verwijder <kaart>_last_pose.yaml.
     """
-    with open(LaunchConfiguration('map').perform(context)) as f:
-        pose = yaml.safe_load(f).get('initial_pose')
+    map_file = LaunchConfiguration('map').perform(context)
+    pose, source = start_pose(map_file)
     if pose is not None:
-        if len(pose) != 3:
-            raise ValueError(f'initial_pose in de map-yaml moet [x, y, yaw] zijn, niet {pose}')
         params_file = RewrittenYaml(source_file=params_file, convert_types=True, param_rewrites={
             f'amcl.ros__parameters.initial_pose.{key}': str(float(value))
             for key, value in zip(('x', 'y', 'yaw'), pose)})
-    return [_include('my_bot', 'localization_launch.py', {
-        'map': LaunchConfiguration('map'),
-        'params_file': params_file,
-        'use_sim_time': 'false',
-    })]
+    return [
+        LogInfo(msg=f'AMCL-startpose {pose} uit {source}' if pose is not None
+                else 'AMCL-startpose uit de Nav2-params'),
+        _include('my_bot', 'localization_launch.py', {
+            'map': LaunchConfiguration('map'),
+            'params_file': params_file,
+            'use_sim_time': 'false',
+        }),
+        Node(
+            package='my_bot', executable='PoseSaverNode.py', name='pose_saver', output='screen',
+            parameters=[{'pose_file': last_pose_file(map_file)}]),
+    ]
+
+
 def _route_manager(context):
     # Without routes_file: maps/<name>.yaml -> maps/routes/<name>_routes.yaml. A missing
     # file just means no routes yet; route_draft/save creates it.

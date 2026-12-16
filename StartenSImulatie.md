@@ -68,6 +68,9 @@ Wisselen van wereld gaat met één argument; kaart en startpose volgen vanzelf:
 | Groot AWS-ziekenhuis | `... sim.launch.py world:=hospital_aws.sdf` | `maps/hospital_aws.yaml` | (−0.01, 12.47) |
 | AWS met lopende mensen | `... sim.launch.py world:=hospital_aws_people.sdf` | `maps/hospital_aws.yaml` | (−0.01, 12.47) |
 
+Eigen startplek: `... sim.launch.py x:=3.0 y:=-0.8 yaw:=1.57` (meter, radialen, in
+kaartcoördinaten = Gazebo-wereld). Gazebo zet de robot daar neer en AMCL begint op dezelfde
+pose; de launch meldt `Robot en AMCL beginnen op [...]`.
 Een andere kaart: `map:=/ros2_ws/maps/<naam>.yaml`. De routes (`config/routes.yaml`)
 horen bij de kale wereld; in het AWS-ziekenhuis kloppen die coördinaten niet.
 
