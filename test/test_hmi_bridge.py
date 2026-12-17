@@ -154,6 +154,15 @@ class TestInputs(unittest.TestCase):
         mapping.on_message(b'0')
         self.assertEqual(ran, [START_MAPPING, STOP_MAPPING])
 
+    def test_mapping_bridge_in_exploratiestack(self):
+        mapping = StartMappingInput()
+        setup(mapping, mapping_active=True)
+        ran = []
+        mapping.run = ran.append
+        mapping.on_message(b'1')                        # register staat nog op 1: niet nog eens starten
+        mapping.on_message(b'0')
+        self.assertEqual(ran, [STOP_MAPPING])
+
     def test_modus_verzoek_volgens_ezway_api(self):
         mode = ModeInput('robot/service', 'SERVICE')
         node = setup(mode)

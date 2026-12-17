@@ -20,6 +20,7 @@ Topics (zelfde als de oude mqtt_hmi_bridge; uitgangen en knoppen zijn "1"/"0"):
                 robot/stop                              StopButtonInput   (cancel_mission)
                 robot/kar                               KarButtonInput    (initialpose, start_route)
                 robot/manual, robot/service             ModeInput -> EZ-Way amr_manager/request
+                robot/mapping ("1"/"0")                 StartMappingInput (explore_robot.launch.py aan/uit)
   EZ-Way        amr_manager/result                      EzWayResultInput  (alleen loggen)
 
 ROS:
@@ -48,6 +49,7 @@ from hmi_bridge.inputs.EzWayResultInput import EzWayResultInput
 from hmi_bridge.inputs.KarButtonInput import KarButtonInput
 from hmi_bridge.inputs.ModeInput import ModeInput
 from hmi_bridge.inputs.StartButtonInput import StartButtonInput
+from hmi_bridge.inputs.StartMappingInput import StartMappingInput
 from hmi_bridge.inputs.StopButtonInput import StopButtonInput
 from hmi_bridge.outputs.BatteryOutput import BatteryOutput
 from hmi_bridge.outputs.BuzzerOutput import BuzzerOutput
@@ -58,7 +60,7 @@ from hmi_bridge.outputs.StateOutput import StateOutput
 def make_inputs():
     return [StartButtonInput(), StopButtonInput(), KarButtonInput(),
             ModeInput('robot/manual', 'MANUAL'), ModeInput('robot/service', 'SERVICE'),
-            EzWayResultInput()]
+            EzWayResultInput(), StartMappingInput()]
 
 
 def make_outputs():
