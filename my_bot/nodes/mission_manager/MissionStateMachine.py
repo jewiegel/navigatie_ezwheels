@@ -95,7 +95,7 @@ class MissionStateMachine():
     def _after_task(self, event, commands) -> MissionState:
         if event.kind is K.TASK_FAILED and self._retries < self._tasks[0].max_retries:
             self._retries += 1
-            commands.append(ExecuteTaskCommand(self._tasks[0]))
+            commands.append(ExecuteTaskCommand(self._tasks[0], attempt=self._retries))
             return S.EXECUTING_TASKS
         if event.kind is K.TASK_FAILED:
             return S.WAITING_OPERATOR   # niet doorrijden: operator kijkt, daarna cancel_mission

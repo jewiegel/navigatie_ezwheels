@@ -130,6 +130,7 @@ class TestWaypointActions(unittest.TestCase):
         cmds = self.sm.handle(MissionEvent(K.NAV_SUCCEEDED))
         self.assertIs(self.sm.state, S.EXECUTING_TASKS)
         self.assertIs(of(cmds, ExecuteTaskCommand)[0].task, WAIT)
+        self.assertEqual(of(cmds, ExecuteTaskCommand)[0].attempt, 0)
         cmds = self.sm.handle(MissionEvent(K.TASK_SUCCEEDED))
         self.assertIs(of(cmds, ExecuteTaskCommand)[0].task, SPIN)
         cmds = self.sm.handle(MissionEvent(K.TASK_SUCCEEDED))
@@ -140,6 +141,7 @@ class TestWaypointActions(unittest.TestCase):
         self.sm.handle(MissionEvent(K.NAV_SUCCEEDED))
         cmds = self.sm.handle(MissionEvent(K.TASK_FAILED))       # wait: 1 retry
         self.assertIs(of(cmds, ExecuteTaskCommand)[0].task, WAIT)
+        self.assertEqual(of(cmds, ExecuteTaskCommand)[0].attempt, 1)   # herhaling: on_retry
         cmds = self.sm.handle(MissionEvent(K.TASK_FAILED))       # opgebruikt -> operator
         self.assertIs(self.sm.state, S.WAITING_OPERATOR)
         self.assertEqual(of(cmds, ExecuteTaskCommand) + of(cmds, SendGoalCommand), [])

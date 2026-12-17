@@ -142,7 +142,10 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
 - **Acties op een waypoint** (optioneel): na aankomst voert de mission_manager ze na
   elkaar uit (`EXECUTING_TASKS`), daarna rijdt de robot verder. Mislukt een actie (ook na
   `max_retries` extra pogingen, standaard 1), dan stopt de missie in `WAITING_OPERATOR`
-  (gevarenlichten, toeter); verder met `cancel_mission` en de route opnieuw starten. Zie route `acties_demo`:
+  (gevarenlichten, toeter); verder met `cancel_mission` en de route opnieuw starten. Bij een
+  herhaling roept een eigen actie eerst `on_retry()` aan (verplicht in elke `WaypointTaskServerBase`):
+  `dock_cart` rijdt dan eerst terug naar de uitlijnplek voor de kar (gekoppeld: eerst toestemming
+  van de operator en loskoppelen). Zie route `acties_demo`:
   ```yaml
   - name: keerpunt
     x: 3.19
@@ -169,7 +172,8 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   mee). Het midden tussen de vier groepjes punten is de middellijn; de diepte krijgt er
   `depth_offset` bij (de lidar ziet alleen de voorkant van de wielen). Daarna nog twee keer
   meten met een krappe ROI rond de uitkomst. Dan lijnt hij uit, 1 m voor de kar, meet opnieuw
-  en rijdt recht naar binnen. Gevarenlichten staan aan vanaf het meten tot het einde.
+  en rijdt recht naar binnen. Na het koppelen rijdt hij nog `couple_forward` (5 cm) recht
+  vooruit, met de kar mee. Gevarenlichten staan aan vanaf het meten tot het einde.
   - Nauwkeurigheid in Gazebo (3 proeven, AMCL 6-8 cm ernaast): ~1 cm diepte, ~6 mm opzij,
     < 0,5 graden. Echte opname: herhaalbaar binnen ~6 mm en 0,7 graden.
   - Staan de wielen anders gedraaid (kar verschoven), dan schuift het midden mee: tot ~3 cm
@@ -192,16 +196,16 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
-- **Bevestigen door de operator:** na `dock_cart` en na `undock_cart` blijft de robot stilstaan
-  (gevarenlichten aan) tot iemand heeft gekeken of de kar goed vast, of goed los, zit:
+- **Bevestigen door de operator:** na `dock_cart` (kar zit vast?) en bij `undock_cart` vóór het
+  achteruitrijden (kar los?) blijft de robot stilstaan (gevarenlichten aan) tot iemand antwoordt:
   ```bash
   ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: true}"    # goed: verder
   ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: false}"   # niet goed: missie stopt
   ```
   Bij `false` stopt de missie in `WAITING_OPERATOR`. Er is geen timeout: hij wacht tot er
   geantwoord wordt (of `cancel_mission`).
-- **`undock_cart`** koppelt de kar los (`cart/set_attached false`: modus `normaal`, in Gazebo
-  laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
+- **`undock_cart`** vraagt eerst de operator of de kar los is; pas na `true` koppelt hij los
+  (`cart/set_attached false`: modus `normaal`, in Gazebo laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
   waar `dock_cart` uitlijnde. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er
   geen kar gekoppeld is, behalve na een onderbroken `undock_cart` (geannuleerd): dan maakt hij
   het achteruitrijden af, zolang de robot nog op die lijn staat. Achteruit kijkt de lidar niet: de plek achter de robot moet vrij zijn.

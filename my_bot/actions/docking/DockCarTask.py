@@ -69,7 +69,8 @@ class DockCarTask(WaypointTaskServerBase):
 
     Vanaf stap 2 tot het einde staat docking/active op True (signal_manager: alarmlichten).
     Gelukt: cart/set_attached (ModeManagerNode) gaat op True: kar-modus, Nav2 rekent met de kar.
-    Daarna wacht hij op de operator (operator/confirm, std_srvs/SetBool): false = mislukt.
+    Dan nog couple_forward (standaard 5 cm) recht vooruit, met de kar mee. Daarna wacht hij op
+    de operator (operator/confirm, std_srvs/SetBool): false = mislukt.
     """
 
     def __init__(self, node, callback_group=None):
@@ -90,6 +91,8 @@ class DockCarTask(WaypointTaskServerBase):
         self._half_width = param('robot_half_width', 0.245)   # buitenkant van de robot
         # base_link eindigt zoveel voorbij het kar-midden (langere robot: verder doorrijden)
         self._extra = param('drive_in_extra', 0.0)
+        # Na het koppelen nog zoveel recht vooruit (kar vast tegen de koppeling trekken).
+        self._couple_forward = param('couple_forward', 0.05)
         # Zo ver mag de kar van de opgegeven plek staan (AMCL-fout + fout in de route).
         self._margin = param('search_margin', 0.25)
         self._tf = Buffer()
@@ -107,6 +110,7 @@ class DockCarTask(WaypointTaskServerBase):
                                  callback_group=callback_group)
         self._attached = False
         self._exit = None          # (as-pose bij loskoppelen in odom, afstand): undock bezig
+        self._entry = None         # as-pose (odom) waar het inrijden begon; None = niet onder de kar
         self._confirm = None       # threading.Event zolang op de operator gewacht wordt
         self._confirmed = False
         node.create_service(SetBool, 'operator/confirm', self._on_confirm,
@@ -129,6 +133,7 @@ class DockCarTask(WaypointTaskServerBase):
         except (KeyError, TypeError, ValueError):
             return TaskResult(False, 'dock_cart heeft params x, y (en yaw) nodig: kar in map')
         self._cancelled = cancelled
+        self._entry = None
         try:
             feedback('kar zoeken')
             self._docking.publish(Bool(data=True))
@@ -178,6 +183,7 @@ class DockCarTask(WaypointTaskServerBase):
                 self._log.warn(f'{len(near)} scanpunt(en) dicht bij de rijbaan (kar-frame y in cm: '
                                f'{", ".join(ys[:8])}); toch inrijden')
             feedback('onder de kar rijden')
+            self._entry = self._axle()
             self._run(lambda: axis_cmd(self._rel(self._axle()), self._axle_x + self._extra))
             self._run(lambda: self._rotate_cmd())
             x, y, th = self._rel(self._base())
@@ -188,7 +194,12 @@ class DockCarTask(WaypointTaskServerBase):
                 raise _Abort('te onnauwkeurig ' + message)
             self._set_cart(True)
             self._log.info(message)
+            if self._couple_forward > 0.0:
+                feedback(f'gekoppeld: {100 * self._couple_forward:.0f} cm vooruit')
+                ahead = self._rel(self._axle())[0] + self._couple_forward
+                self._run(lambda: axis_cmd(self._rel(self._axle()), ahead))
             self._wait_for_operator(feedback, 'zit de kar goed vast?')
+            self._entry = None
             return TaskResult(True, message)
         except _Abort as e:
             self._log.warn(f'dock_cart mislukt: {e}')
@@ -200,14 +211,50 @@ class DockCarTask(WaypointTaskServerBase):
                 self._scans = None
             self._cart = None
 
+    def on_retry(self, params, feedback, cancelled, attempt):
+        """Vorige poging mislukt onder de kar (te onnauwkeurig, operator: niet goed): eerst
+        recht terug naar de uitlijnplek, STAGE_M voor de kar, waar hij vandaan kwam. Onder de
+        kar meet de lidar de wielen maar half. Gekoppeld? Dan eerst toestemming van de operator
+        en loskoppelen, zoals bij undock_cart. Mislukt voor het inrijden: hij staat al voor de
+        kar, niets te doen."""
+        if self._entry is None:
+            return TaskResult(True, 'staat nog voor de kar')
+        self._cancelled = cancelled
+        self._cart = self._entry   # frame: x langs de inrijlijn, 0 = uitlijnplek
+        try:
+            x, y, th = self._rel(self._axle())
+            if not (-0.05 <= x <= STAGE_M + self._couple_forward + 0.10 and abs(y) <= 0.10
+                    and abs(th) <= math.radians(10)):
+                raise _Abort('robot staat niet meer op de inrijlijn (weggereden?): zet hem '
+                             'met de hand voor de kar en start opnieuw')
+            self._docking.publish(Bool(data=True))
+            if self._attached:
+                self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit '
+                                        'voor een nieuwe poging')
+                self._set_cart(False)
+                time.sleep(SETTLE_S)
+            feedback(f'herhaling {attempt}: terug naar de uitlijnplek voor de kar')
+            self._run(lambda: axis_cmd(self._rel(self._axle()), 0.0))
+            self._entry = None
+            return TaskResult(True, 'terug op de uitlijnplek')
+        except _Abort as e:
+            self._log.warn(f'dock_cart herhaling {attempt}: {e}')
+            return TaskResult(False, str(e))
+        finally:
+            self._stop()
+            self._docking.publish(Bool(data=False))
+            self._cart = None
+
     def undock(self, params, feedback, cancelled):
         """Kar loskoppelen en recht achteruit onder de kar uit rijden (de kar is alleen aan
         de voorkant open). Standaard terug naar de uitlijnplek van dock_cart, STAGE_M voor
         de kar: daar stond hij al, dus die plek is vrij. params: distance (m, optioneel).
 
-        Eerst loskoppelen (mode_manager: modus normaal; Gazebo laat de kar los), anders
-        trekt de robot de kar mee. Achteruit op odometrie via cmd_vel: de lidar kijkt alleen
-        naar voren en de collision_monitor zou de kar-wielen als obstakel zien."""
+        Eerst toestemming van de operator (operator/confirm): de kar moet echt los zijn,
+        anders trekt de robot hem mee. false = mislukt, de robot blijft gekoppeld staan.
+        Dan loskoppelen (mode_manager: modus normaal; Gazebo laat de kar los) en achteruit op
+        odometrie via cmd_vel: de lidar kijkt alleen naar voren en de collision_monitor zou de
+        kar-wielen als obstakel zien."""
         try:
             distance = float(params.get('distance', STAGE_M + self._extra))
         except (TypeError, ValueError):
@@ -226,6 +273,7 @@ class DockCarTask(WaypointTaskServerBase):
                 if not self._attached:
                     raise _Abort('geen kar gekoppeld (cart/attached is False): niets los te koppelen')
                 self._docking.publish(Bool(data=True))
+                self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit')
                 feedback('kar loskoppelen')
                 self._set_cart(False)
                 time.sleep(SETTLE_S)
@@ -239,7 +287,6 @@ class DockCarTask(WaypointTaskServerBase):
             message = (f'losgekoppeld en {-x:.2f} m achteruit gereden '
                        f'(opzij {1000 * y:+.1f} mm)')
             self._log.info(message)
-            self._wait_for_operator(feedback, 'staat de kar goed los en vrij van de robot?')
             return TaskResult(True, message)
         except _Abort as e:
             self._log.warn(f'undock_cart mislukt: {e}')
@@ -465,3 +512,7 @@ class UndockCarTask(WaypointTaskServerBase):
 
     def execute(self, params, feedback, cancelled):
         return self._dock.undock(params, feedback, cancelled)
+
+    def on_retry(self, params, feedback, cancelled, attempt):
+        # execute maakt een onderbroken loskoppeling zelf af (zie DockCarTask.undock).
+        return TaskResult(True)

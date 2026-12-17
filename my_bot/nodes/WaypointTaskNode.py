@@ -13,10 +13,12 @@ Interface:
           client cart/set_attached (std_srvs/SetBool, ModeManagerNode): True na gelukt docken
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
-  action  undock_cart  (idem)  kar loskoppelen (cart/set_attached False) en recht achteruit
-          eronder uit (standaard 1 m, params distance); alleen als cart/attached True is
-  service operator/confirm (std_srvs/SetBool): na dock_cart en undock_cart staat de robot stil
-          tot de operator antwoordt: true = kar zit goed, verder; false = actie mislukt
+  action  undock_cart  (idem)  na toestemming van de operator kar loskoppelen
+          (cart/set_attached False) en recht achteruit eronder uit (standaard 1 m, params
+          distance); alleen als cart/attached True is
+  service operator/confirm (std_srvs/SetBool): de robot staat stil tot de operator antwoordt,
+          na dock_cart (kar zit vast?) en vóór het achteruitrijden bij undock_cart (kar los?):
+          true = goed, verder; false = actie mislukt
 
 Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   cart_length, cart_width  buitenmaat van de kar (ROI)                       (0.70, 0.845)
@@ -25,6 +27,7 @@ Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
                       wielpunten (lidar ziet alleen de voorkant van de wielen) (0.055)
   axle_x              wielas van de robot t.o.v. base_link (draaipunt)        (0.13)
   drive_in_extra      zoveel rijdt base_link voorbij het kar-midden door       (0.0)
+  couple_forward      na het koppelen nog zoveel recht vooruit, met de kar mee (0.05)
   robot_half_width    halve breedte van de robot (rijbaan: minstens 2x dit vrij) (0.245)
 """
 import json
@@ -60,10 +63,12 @@ class WaypointTaskNode(Node):
         except json.JSONDecodeError as e:
             handle.abort()
             return WaypointTask.Result(success=False, message=f'params geen geldige JSON: {e}')
-        self.get_logger().info(f'{task.task_name} gestart {params}')
-        result = task.execute(
+        attempt = handle.request.attempt
+        self.get_logger().info(f'{task.task_name} gestart {params}'
+                               + (f' (herhaling {attempt})' if attempt else ''))
+        result = task.run(
             params, lambda status: handle.publish_feedback(WaypointTask.Feedback(status=status)),
-            lambda: handle.is_cancel_requested)
+            lambda: handle.is_cancel_requested, attempt)
         if handle.is_cancel_requested:
             handle.canceled()
         elif result.success:

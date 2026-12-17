@@ -16,12 +16,14 @@ class Ros2TaskExecutor(TaskExecutor):
         self._seq = 0
         self._goal_handle = None
 
-    def execute(self, task):
+    def execute(self, task, attempt=0):
         self.cancel()
         log = self._node.get_logger()
         try:
             client, make_goal = self._registry.get(task.type)
             goal = make_goal(task.params)
+            if hasattr(goal, 'attempt'):   # eigen acties (WaypointTask); Nav2-acties niet
+                goal.attempt = attempt
         except KeyError:
             log.error(f'Onbekende actie "{task.type}"; bekend: {", ".join(self._registry.names())}')
             return self._on_result(False)
@@ -31,7 +33,8 @@ class Ros2TaskExecutor(TaskExecutor):
         if not client.server_is_ready():
             log.error(f'Action server voor "{task.type}" niet beschikbaar')
             return self._on_result(False)
-        log.info(f'Actie "{task.type}" gestart {task.params}')
+        log.info(f'Actie "{task.type}" gestart {task.params}'
+                 + (f' (herhaling {attempt})' if attempt else ''))
         self._seq += 1
         seq = self._seq
         client.send_goal_async(goal).add_done_callback(lambda f: self._on_goal_response(f, seq))
