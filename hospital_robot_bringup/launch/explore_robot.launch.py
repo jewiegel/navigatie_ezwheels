@@ -18,7 +18,7 @@ Frontier-exploratie op de echte robot: slam_toolbox (mapping), Nav2 en frontier_
 Zelfde instellingen als explore.launch.py (sim), maar zonder Gazebo/RViz, met echte tijd
 en nav2_params_robot.yaml. Verwacht van het platform: /laser_1/scan_filtered, /odom en
 TF odom -> base_footprint -> base_link -> laser_1. Geen AMCL: slam_toolbox levert map -> odom.
-De explorer start zelf (autostart). Vanaf de HMI: robot/mapping 1/0 (StartMappingInput).
+De explorer start zelf (autostart). Vanaf de HMI: robot/mapping/start en robot/mapping/stop (Start/StopMappingInput).
 Kaart opslaan: ros2 run nav2_map_server map_saver_cli -f <pad>/<naam>
 Zet eerst de ziekenhuisstack (supervisor: hospital-robot) stil; terug: supervisorctl start hospital-robot.
 """
@@ -108,7 +108,7 @@ def generate_launch_description():
             package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
             parameters=[{'fov_deg': 220.0}]),   # als in robot.launch.py
         Node(package='my_bot', executable='PlanVizNode.py', name='plan_viz', output='screen'),
-        # Ook hier de HMI-bridge: de stopknop (robot/mapping 0) moet aankomen terwijl de
+        # Ook hier de HMI-bridge: de stopknop (robot/mapping/stop) moet aankomen terwijl de
         # ziekenhuisstack (met zijn bridge) uit staat. Zie StartMappingInput.
         Node(package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge', output='screen',
              parameters=[{'mapping_active': True}]),

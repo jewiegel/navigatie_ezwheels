@@ -18,7 +18,7 @@ from hmi_bridge.BuzzerPlayer import BuzzerPlayer  # noqa: E402
 from hmi_bridge.CommandWatchDog import CommandWatchDog  # noqa: E402
 from hmi_bridge.inputs.ModeInput import ModeInput  # noqa: E402
 from hmi_bridge.inputs.StartButtonInput import StartButtonInput  # noqa: E402
-from hmi_bridge.inputs.StartMappingInput import START_MAPPING, STOP_MAPPING, StartMappingInput  # noqa: E402
+from hmi_bridge.inputs.StartMappingInput import START_MAPPING, STOP_MAPPING, StartMappingInput, StopMappingInput  # noqa: E402
 from hmi_bridge.inputs.StopButtonInput import StopButtonInput  # noqa: E402
 from hmi_bridge.outputs.BatteryOutput import BatteryOutput  # noqa: E402
 from hmi_bridge.outputs.BuzzerOutput import BuzzerOutput  # noqa: E402
@@ -141,26 +141,31 @@ class TestInputs(unittest.TestCase):
         stop.on_message(b'1')
         self.assertEqual(node.calls[0][0], 'cancel_mission')
 
-    def test_mapping_register_alleen_bij_verandering(self):
-        mapping = StartMappingInput()
-        setup(mapping)
+    def test_mapping_start_maar_een_keer(self):
+        start = StartMappingInput()
+        setup(start)
         ran = []
-        mapping.run = ran.append
-        mapping.on_message(b'0')                        # na opstarten: navigatie draait al
-        mapping.on_message(b'1')
-        mapping.on_message(b'00001')                    # herhaald, D-register met vulnullen
-        mapping.on_message(b'x')
-        mapping.on_message(b'2')
-        mapping.on_message(b'0')
-        self.assertEqual(ran, [START_MAPPING, STOP_MAPPING])
+        start.run = ran.append
+        start.on_message(b'0')
+        start.on_message(b'1')
+        start.on_message(b'1')                          # herhaald: niet nog eens starten
+        self.assertEqual(ran, [START_MAPPING])
 
-    def test_mapping_bridge_in_exploratiestack(self):
-        mapping = StartMappingInput()
-        setup(mapping, mapping_active=True)
+    def test_mapping_start_niet_in_exploratiestack(self):
+        start = StartMappingInput()
+        setup(start, mapping_active=True)
         ran = []
-        mapping.run = ran.append
-        mapping.on_message(b'1')                        # register staat nog op 1: niet nog eens starten
-        mapping.on_message(b'0')
+        start.run = ran.append
+        start.on_message(b'1')
+        self.assertEqual(ran, [])
+
+    def test_mapping_stop(self):
+        stop = StopMappingInput()
+        setup(stop)
+        ran = []
+        stop.run = ran.append
+        stop.on_message(b'0')
+        stop.on_message(b'1')
         self.assertEqual(ran, [STOP_MAPPING])
 
     def test_modus_verzoek_volgens_ezway_api(self):
