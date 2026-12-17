@@ -36,6 +36,9 @@ from nav2_common.launch import RewrittenYaml
 # Gazebo needs a few seconds before /clock, the lidar and /tf exist; earlier gives TF errors.
 NAV_START_DELAY_S = 8.0
 CART_POSE = (6.0, 6.6, 0.0)   # vaste plek van de kar (map = Gazebo-wereld), in de lege kamer
+# with_cart: kar-midden t.o.v. base_link; de robot steekt voor de kar uit, als in het echt.
+# Moet gelijk zijn aan SIM_CART_CENTER_X in models/rolcontainer/maak_model.py (meerijdende_kar.xacro).
+SIM_CART_CENTER_X = -0.30
 
 
 def _cart(context):
@@ -46,17 +49,20 @@ def _cart(context):
     Anders staat de kar los op CART_POSE (kar_docken); na dock_cart neemt de robot hem mee
     via de DetachableJoint, aangestuurd door sim_cart_coupler."""
     with_cart = context.launch_configurations['with_cart'].lower() == 'true'
+    # Losse kar (kar_docken): gedockt op drive_in_extra 0, dus kar-midden op base_link.
+    center = {'cart_center_x': SIM_CART_CENTER_X if with_cart else 0.0}
     cart_mode = [
         Node(
             package='my_bot', executable='ModeManagerNode.py', name='mode_manager',
             output='screen', parameters=[{
                 'use_sim_time': True, 'attached': with_cart,
                 'robot_radius': 0.35,   # kar-footprint minstens zo groot als de robot (sim-model)
+                **center,
                 # modes_file: standaard config/modes.yaml (inflation als in nav2_params.yaml)
             }]),
         Node(
             package='my_bot', executable='CartModeNode.py', name='cart_mode',
-            output='screen', parameters=[{'use_sim_time': True}]),
+            output='screen', parameters=[{'use_sim_time': True, **center}]),
     ]
     if with_cart:
         return cart_mode

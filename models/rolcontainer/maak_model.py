@@ -139,8 +139,10 @@ for y in (y0, y1):                              # zijkanten
 
 mass, ixx = 35.0, 35.0 * (W ** 2 + H ** 2) / 12
 body = '\n'.join(out)
+SIM_CART_CENTER_X = -0.30   # = -DRIVE_IN_EXTRA in robot.launch.py
 if '--xacro' in sys.argv:
-    # Alleen de visuals, met kar-midden op base_footprint (= gedockt, drive_in_extra 0). Geen
+    # Alleen de visuals, met kar-midden SIM_CART_CENTER_X achter base_footprint: de robot steekt
+    # voor de kar uit, als in het echt (= sim.launch.py SIM_CART_CENTER_X). Geen
     # collisions: de kar vliegt mee zonder natuurkunde. Een starre koppeling met de wielen op
     # de vloer liet de aandrijfwielen doordraaien.
     visuals = '\n'.join(urdf_visual(line) for line in out if '<visual' in line)
@@ -155,7 +157,7 @@ if '--xacro' in sys.argv:
   <joint name="meerijdende_kar_joint" type="fixed">
     <parent link="base_footprint"/>
     <child link="meerijdende_kar"/>
-    <origin xyz="0 0 0"/>
+    <origin xyz="{SIM_CART_CENTER_X} 0 0"/>
   </joint>
 </robot>
 ''')

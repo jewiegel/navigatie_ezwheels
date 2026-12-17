@@ -113,6 +113,6 @@
   <joint name="meerijdende_kar_joint" type="fixed">
     <parent link="base_footprint"/>
     <child link="meerijdende_kar"/>
-    <origin xyz="0 0 0"/>
+    <origin xyz="-0.3 0 0"/>
   </joint>
 </robot>
