@@ -58,6 +58,7 @@ def _cart(context):
                 'use_sim_time': True, 'attached': with_cart,
                 'robot_radius': 0.35,   # kar-footprint minstens zo groot als de robot (sim-model)
                 **center,
+                'footprint_margin': 0.05,   # als robot.launch.py; 0.13 was in krappe ruimtes te ruim
                 # modes_file: standaard config/modes.yaml (inflation als in nav2_params.yaml)
             }]),
         Node(
