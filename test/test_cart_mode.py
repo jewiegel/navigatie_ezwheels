@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
 
-from cart_mode import CartGeometry, circle_footprint, mask_scan  # noqa: E402
+from cart_mode import CartGeometry, circle_footprint, fov_slice, mask_scan  # noqa: E402
 
 LIDAR = (0.30, 0.0, 0.0)                     # laser_link in base_link (simulatie)
 SIM = CartGeometry(0.70, 0.845)              # gedockt: kar-midden op base_link
@@ -98,6 +98,25 @@ class TestMaskScan(unittest.TestCase):
         out = mask_scan([math.nan, math.inf, 5.0], 0.0, 0.1, LIDAR, SIM)
         self.assertTrue(math.isnan(out[0]))
         self.assertEqual(out[1:], [math.inf, 5.0])
+
+
+class TestFovSlice(unittest.TestCase):
+
+    def test_real_lidar_220(self):
+        # urg_node: -2.3 .. 2.3 rad, 0.25 graad per straal.
+        inc = math.radians(0.25)
+        n = round(4.6 / inc) + 1
+        i0, i1 = fov_slice(-2.3, inc, n, math.radians(220))
+        self.assertLessEqual(abs(-2.3 + i0 * inc), math.radians(110) + 1e-9)
+        self.assertGreater(abs(-2.3 + (i0 - 1) * inc), math.radians(110))
+        self.assertLessEqual(-2.3 + (i1 - 1) * inc, math.radians(110) + 1e-9)
+        self.assertGreater(-2.3 + i1 * inc, math.radians(110))
+
+    def test_boundary_ray_included(self):
+        self.assertEqual(fov_slice(-1.0, 0.5, 5, 1.0), (1, 4))   # stralen -0.5, 0, 0.5
+
+    def test_wider_than_scan_keeps_all(self):
+        self.assertEqual(fov_slice(-2.3, 0.01, 461, 2 * math.pi), (0, 461))
 
 
 if __name__ == '__main__':

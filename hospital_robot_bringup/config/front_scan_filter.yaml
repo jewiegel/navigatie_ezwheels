@@ -1,0 +1,13 @@
+# Alleen de voorste 200° van de lidar (±100°): de buitenste stralen kijken 10° naar achteren,
+# zodat de SLAM-kaart ook achter base_link (6.7 cm achter de lidar) doorloopt.
+# De lidar zelf kijkt ±132° en ziet aan de
+# randen (±130°) de eigen wielen/beugels; de kijkhoek in de lidar mag niet aangepast worden
+# (veiligheidsfuncties). Gebruikt door SLAM en de costmaps; AMCL en docken houden de volle scan.
+front_scan_filter:
+  ros__parameters:
+    filter1:
+      name: front_200
+      type: laser_filters/LaserScanAngularBoundsFilter
+      params:
+        lower_angle: -1.745
+        upper_angle: 1.745

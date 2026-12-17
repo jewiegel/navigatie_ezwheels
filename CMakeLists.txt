@@ -38,22 +38,26 @@ install(
 )
 
 install(PROGRAMS
-  my_bot/nodes/MissionManagerNode.py
-  my_bot/nodes/RouteManagerServer.py
-  my_bot/nodes/TurnDetectorNode.py
-  my_bot/nodes/SignalManagerNode.py
+  my_bot/nodes/mission_manager/MissionManagerNode.py
+  my_bot/nodes/route_manager/RouteManagerServer.py
+  my_bot/nodes/turn_detection/TurnDetectorNode.py
+  my_bot/nodes/signal_manager/SignalManagerNode.py
   my_bot/nodes/HMIBridgeNode.py
   my_bot/nodes/WaypointTaskNode.py
   my_bot/nodes/WalkingPeopleNode.py
   my_bot/nodes/CartModeNode.py
+  my_bot/nodes/mode_manager/infrastructure/ModeManagerNode.py
   my_bot/nodes/SimCartCouplerNode.py
+  my_bot/nodes/PlanVizNode.py
+  my_bot/nodes/PoseSaverNode.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
-# Packages van MissionManagerNode en RouteManagerServer (import: from mission_manager import ...)
+# Packages naast de scripts in lib/my_bot (import: from mission_manager import ...)
 install(
-  DIRECTORY my_bot/mission_manager my_bot/route_manager my_bot/turn_detection
-    my_bot/signal_manager my_bot/hmi_bridge my_bot/actions my_bot/cart_mode
+  DIRECTORY my_bot/nodes/mission_manager my_bot/nodes/route_manager my_bot/nodes/turn_detection
+    my_bot/nodes/signal_manager my_bot/nodes/hmi_bridge my_bot/nodes/mode_manager my_bot/actions
+    my_bot/cart_mode
   DESTINATION lib/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE
 )

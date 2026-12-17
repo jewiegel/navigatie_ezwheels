@@ -7,7 +7,7 @@ import sys
 import unittest
 from types import SimpleNamespace
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot', 'nodes')))
 
 from signal_manager.RobotFacts import (  # noqa: E402
     CollisionAction, RobotFacts, RobotMode, TurnDirection)

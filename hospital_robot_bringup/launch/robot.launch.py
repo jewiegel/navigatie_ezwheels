@@ -17,7 +17,7 @@ Real robot: hospital navigation stack without Gazebo and RViz.
 
 Starts AMCL on the given map, Nav2 with the hospital behavior trees
 (navigation.launch.py, config/nav2_params_robot.yaml), the route_manager, the
-MissionManagerNode, the turn_detector, the signal_manager, the cart_mode node and optionally the HMI bridge
+MissionManagerNode, the turn_detector, the signal_manager, the mode_manager and cart_mode nodes and optionally the HMI bridge
 and the foxglove_bridge.
 
 Expects the robot platform (EZ-Wheel / EZ-Way) to provide the hardware side:
@@ -29,14 +29,17 @@ run at the same time: it cannot load the hospital BT plugins.
 import os
 
 from ament_index_python.packages import get_package_share_directory
+from hospital_robot_bringup.start_pose import last_pose_file, start_pose
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, LogInfo,
+                            OpaqueFunction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from nav2_common.launch import RewrittenYaml
 
-# Echte kar en robot in meter, gedeeld door dock_cart en cart_mode.
+# Echte kar en robot in meter, gedeeld door dock_cart, mode_manager en cart_mode.
 CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
 CART_WIDTH = 0.860      # buitenmaat kar dwars
 DRIVE_IN_EXTRA = 0.30   # gedockt: base_link zoveel voorbij het kar-midden
@@ -49,17 +52,59 @@ def _include(package, launch_file, arguments):
         launch_arguments=arguments.items())
 
 
+def _localization(context, params_file):
+    """
+    Start AMCL op de kaart, plus pose_saver.
+
+    Startpose: de laatst opgeslagen pose (<kaart>_last_pose.yaml naast de kaart, van
+    pose_saver; na uitval staat de robot zo weer ongeveer goed), anders 'initial_pose:
+    [x, y, yaw]' in de map-yaml (map_server negeert die regel), anders initial_pose uit
+    params_file. Weggezet of verkeerd? Verwijder <kaart>_last_pose.yaml.
+    """
+    map_file = LaunchConfiguration('map').perform(context)
+    pose, source = start_pose(map_file)
+    if pose is not None:
+        params_file = RewrittenYaml(source_file=params_file, convert_types=True, param_rewrites={
+            f'amcl.ros__parameters.initial_pose.{key}': str(float(value))
+            for key, value in zip(('x', 'y', 'yaw'), pose)})
+    return [
+        LogInfo(msg=f'AMCL-startpose {pose} uit {source}' if pose is not None
+                else 'AMCL-startpose uit de Nav2-params'),
+        _include('my_bot', 'localization_launch.py', {
+            'map': LaunchConfiguration('map'),
+            'params_file': params_file,
+            'use_sim_time': 'false',
+        }),
+        Node(
+            package='my_bot', executable='PoseSaverNode.py', name='pose_saver', output='screen',
+            parameters=[{'pose_file': last_pose_file(map_file)}]),
+    ]
+
+
+def _route_manager(context):
+    # Without routes_file: maps/<name>.yaml -> maps/routes/<name>_routes.yaml. A missing
+    # file just means no routes yet; route_draft/save creates it.
+    routes_file = LaunchConfiguration('routes_file').perform(context)
+    if not routes_file:
+        map_file = LaunchConfiguration('map').perform(context)
+        name = os.path.splitext(os.path.basename(map_file))[0]
+        routes_file = os.path.join(os.path.dirname(map_file), 'routes', f'{name}_routes.yaml')
+    return [Node(
+        package='my_bot', executable='RouteManagerServer.py', name='route_manager',
+        output='screen', parameters=[{'routes_file': routes_file}])]
+
+
 def generate_launch_description():
     params_file = os.path.join(
         get_package_share_directory('my_bot'), 'config', 'nav2_params_robot.yaml')
     return LaunchDescription([
         # No default on purpose: the robot must use a map of the real building.
         DeclareLaunchArgument('map', description='Map yaml of the real building for AMCL'),
-        # No default either: one in install/ is overwritten by the next build, losing saved
-        # routes. Use an absolute path next to the map, e.g. /maps/<site>/routes.yaml.
+        # Not in install/: that is overwritten by the next build, losing saved routes.
         DeclareLaunchArgument(
-            'routes_file',
-            description='Routes file of the route_manager (read and written), absolute path'),
+            'routes_file', default_value='',
+            description='Routes file of the route_manager (read and written), absolute path. '
+                        'Empty: <map dir>/routes/<map name>_routes.yaml'),
         DeclareLaunchArgument(
             'timing_file',
             default_value=os.path.join(
@@ -75,19 +120,13 @@ def generate_launch_description():
             'hmi_start_route', default_value='bruh',
             description='Route started by the HMI start button (empty: button does nothing)'),
 
-        _include('my_bot', 'localization_launch.py', {
-            'map': LaunchConfiguration('map'),
-            'params_file': params_file,
-            'use_sim_time': 'false',
-        }),
+        OpaqueFunction(function=_localization, args=[params_file]),
         _include('hospital_robot_bringup', 'navigation.launch.py', {
             'params_file': params_file,
             'timing_file': LaunchConfiguration('timing_file'),
             'use_sim_time': 'false',
         }),
-        Node(
-            package='my_bot', executable='RouteManagerServer.py', name='route_manager',
-            output='screen', parameters=[{'routes_file': LaunchConfiguration('routes_file')}]),
+        OpaqueFunction(function=_route_manager),
         Node(
             package='my_bot', executable='MissionManagerNode.py', name='mission_manager',
             output='screen'),
@@ -114,16 +153,26 @@ def generate_launch_description():
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
             }]),
         Node(
+            package='my_bot', executable='ModeManagerNode.py', name='mode_manager', output='screen',
+            # Navigatiemodus (normaal / kar) uit modes_robot.yaml. Uitleg: ModeManagerNode.py.
+            parameters=[{
+                'modes_file': os.path.join(
+                    get_package_share_directory('my_bot'), 'config', 'modes_robot.yaml'),
+                'cart_length': CART_LENGTH,
+                'cart_width': CART_WIDTH,
+                'cart_center_x': -DRIVE_IN_EXTRA,
+                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
+                'robot_radius': 0.22,   # kar-footprint minstens zo groot als de robot
+            }]),
+        Node(
             package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
-            # Met kar: grotere voetafdruk en kar-wielen uit de scan voor Nav2. Uitleg: CartModeNode.py.
+            # Met kar: kar-wielen uit de scan voor Nav2. Uitleg: CartModeNode.py.
             parameters=[{
                 'cart_length': CART_LENGTH,
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
-                'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
-                'robot_radius': 0.22,   # straal van de footprint-16-hoek in nav2_params_robot.yaml
-                'inflation': [0.80, 3.0],   # beide costmaps, nav2_params_robot.yaml
+                'fov_deg': 220.0,       # kijkhoek scan voor Nav2 (lidar zelf: 264 graden)
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

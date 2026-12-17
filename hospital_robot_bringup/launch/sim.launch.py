@@ -26,11 +26,12 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
-    DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction)
+    DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
+from nav2_common.launch import RewrittenYaml
 
 # Gazebo needs a few seconds before /clock, the lidar and /tf exist; earlier gives TF errors.
 NAV_START_DELAY_S = 8.0
@@ -38,24 +39,28 @@ CART_POSE = (6.0, 6.6, 0.0)   # vaste plek van de kar (map = Gazebo-wereld), in 
 
 
 def _cart(context):
-    """Kar en cart_mode.
+    """Kar, mode_manager en cart_mode.
 
     with_cart:=true: de kar zit vanaf de start vast aan de robot (meerijdende_kar.xacro in
-    het robotmodel, zonder natuurkunde) en cart_mode begint gekoppeld.
+    het robotmodel, zonder natuurkunde) en mode_manager begint gekoppeld (modus kar).
     Anders staat de kar los op CART_POSE (kar_docken); na dock_cart neemt de robot hem mee
     via de DetachableJoint, aangestuurd door sim_cart_coupler."""
     with_cart = context.launch_configurations['with_cart'].lower() == 'true'
-    cart_mode = Node(
-        package='my_bot', executable='CartModeNode.py', name='cart_mode',
-        output='screen', parameters=[{
-            'use_sim_time': True, 'attached': with_cart,
-            'robot_radius': 0.35,   # straal van de footprint-16-hoek in nav2_params.yaml
-            'inflation': [0.55, 3.0],   # inflation_layer van beide costmaps in nav2_params.yaml
-        }])
+    cart_mode = [
+        Node(
+            package='my_bot', executable='ModeManagerNode.py', name='mode_manager',
+            output='screen', parameters=[{
+                'use_sim_time': True, 'attached': with_cart,
+                'robot_radius': 0.35,   # kar-footprint minstens zo groot als de robot (sim-model)
+                # modes_file: standaard config/modes.yaml (inflation als in nav2_params.yaml)
+            }]),
+        Node(
+            package='my_bot', executable='CartModeNode.py', name='cart_mode',
+            output='screen', parameters=[{'use_sim_time': True}]),
+    ]
     if with_cart:
-        return [cart_mode]
-    return [
-        cart_mode,
+        return cart_mode
+    return cart_mode + [
         Node(
             package='ros_gz_sim', executable='create', output='log',
             arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
@@ -72,6 +77,25 @@ def _cart(context):
         Node(
             package='my_bot', executable='SimCartCouplerNode.py', name='sim_cart_coupler',
             output='screen', parameters=[{'use_sim_time': True}]),
+    ]
+
+
+def _localization(context):
+    """AMCL begint waar Gazebo de robot neerzet: x, y, yaw (map = Gazebo-wereld in de sim)."""
+    pose = [float(context.launch_configurations[key]) for key in ('x', 'y', 'yaw')]
+    params = RewrittenYaml(
+        source_file=os.path.join(get_package_share_directory('my_bot'), 'config',
+                                 'nav2_params.yaml'),
+        convert_types=True, param_rewrites={
+            f'amcl.ros__parameters.initial_pose.{key}': str(value)
+            for key, value in zip(('x', 'y', 'yaw'), pose)})
+    return [
+        LogInfo(msg=f'Robot en AMCL beginnen op {pose} (x, y, yaw)'),
+        _include('my_bot', 'localization_launch.py', {
+            'map': LaunchConfiguration('map'),
+            'params_file': params,
+            'use_sim_time': 'true',
+        }),
     ]
 
 
@@ -124,10 +148,7 @@ def generate_launch_description():
             condition=IfCondition(LaunchConfiguration('foxglove'))),
 
         TimerAction(period=NAV_START_DELAY_S, actions=[
-            _include('my_bot', 'localization_launch.py', {
-                'map': LaunchConfiguration('map'),
-                'use_sim_time': 'true',
-            }),
+            OpaqueFunction(function=_localization),
             _include('hospital_robot_bringup', 'navigation.launch.py', {
                 'timing_file': LaunchConfiguration('timing_file'),
                 'use_sim_time': 'true',

@@ -10,12 +10,12 @@ robot anders is.
 ## In het kort
 
 ```bash
-docker exec -it ez-way-v2-ros2-iron-amr bash
+docker exec -it -u ezway ez-way-v2-ros2-iron-amr bash
 export CYCLONEDDS_URI=file:///home/ezway/.config/ez-way/ez_way_bringup/cyclonedds_config.xml
 export ROS_LOG_DIR=/tmp
 cd <workspace> && source install/setup.bash
 
-ros2 launch hospital_robot_bringup robot.launch.py \
+ros2 launch hospital_robot_bringup explore_robot.launch.py \
   map:=maps/Improvia_zolder.yaml routes_file:=maps/routes/zolder_routes.yaml
 ```
 
@@ -97,7 +97,15 @@ foxglove_bridge. Geen drivers, lidar of robot_state_publisher. Klaar bij
 
 ### Beginpositie (altijd na het starten)
 
-AMCL begint op (0, 0) van de kaart. Staat de robot ergens anders: Foxglove 3D-panel →
+AMCL begint op de **laatst opgeslagen positie**: `pose_saver` schrijft elke seconde de
+AMCL-pose naar `<kaart>_last_pose.yaml` naast de kaart (bv. `maps/Improvia_zolder_last_pose.yaml`),
+zodat de robot na uitval of een herstart weer ongeveer goed staat. De launch meldt
+`AMCL-startpose [...] uit ...`. Is dat bestand er niet (eerste keer op deze kaart), dan de
+startpositie van de kaart: een regel `initial_pose: [x, y, yaw]` in de map-yaml. Zonder die
+regel: `initial_pose` uit `config/nav2_params_robot.yaml`.
+Is de robot uitgeschakeld verplaatst? Dan klopt de opgeslagen positie niet: zet hem met
+Pose estimate (hieronder) goed, of verwijder `<kaart>_last_pose.yaml` vóór het starten.
+Staat de robot ergens anders: Foxglove 3D-panel →
 **Publish → Pose estimate** (`/initialpose`): klik waar hij staat en sleep in de
 kijkrichting. Controleer dat de scan op de muren van de kaart valt.
 
@@ -149,7 +157,8 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 ## 8. Instellingen
 
 - `hospital_robot_bringup/config/timing.yaml`: `progress_timeout_s` (10 s zonder 0,5 m
-  voortgang → blokkade) en `blockade_wait_s` (10 s tussen twee checks).
+  voortgang), `blockade_grace_s` (3 s stilstaan, met kar daarna 0,3 m terug, en opnieuw
+  proberen, 2x, voordat hij 'geblokkeerd' meldt) en `blockade_wait_s` (10 s tussen twee checks).
 - `config/nav2_params_robot.yaml`: o.a. `max_vel_x` (0,5 m/s), `xy_goal_tolerance` /
   `yaw_goal_tolerance` (0,25), `inflation_radius` (0,80 m), detectieafstand
   (`obstacle_max_range`, grootte local costmap).

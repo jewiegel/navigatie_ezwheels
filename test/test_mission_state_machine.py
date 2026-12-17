@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot', 'nodes')))
 
 from mission_manager import MissionEvent, MissionStateMachine  # noqa: E402
 from mission_manager.commands import (  # noqa: E402
@@ -136,15 +136,15 @@ class TestWaypointActions(unittest.TestCase):
         self.assertIs(self.sm.state, S.DRIVING)
         self.assertEqual([w.name for w in of(cmds, SendGoalCommand)[0].waypoints], ['c', 'd'])
 
-    def test_mislukte_actie_opnieuw_en_daarna_toch_verder(self):
+    def test_mislukte_actie_opnieuw_en_daarna_operator(self):
         self.sm.handle(MissionEvent(K.NAV_SUCCEEDED))
         cmds = self.sm.handle(MissionEvent(K.TASK_FAILED))       # wait: 1 retry
         self.assertIs(of(cmds, ExecuteTaskCommand)[0].task, WAIT)
-        cmds = self.sm.handle(MissionEvent(K.TASK_FAILED))       # opgebruikt -> spin
-        self.assertIs(of(cmds, ExecuteTaskCommand)[0].task, SPIN)
-        cmds = self.sm.handle(MissionEvent(K.TASK_FAILED))       # spin: 0 retries -> rijden
-        self.assertIs(self.sm.state, S.DRIVING)
-        self.assertEqual(len(of(cmds, SendGoalCommand)), 1)
+        cmds = self.sm.handle(MissionEvent(K.TASK_FAILED))       # opgebruikt -> operator
+        self.assertIs(self.sm.state, S.WAITING_OPERATOR)
+        self.assertEqual(of(cmds, ExecuteTaskCommand) + of(cmds, SendGoalCommand), [])
+        self.sm.handle(MissionEvent(K.RESET))
+        self.assertIs(self.sm.state, S.IDLE)
 
     def test_actie_op_laatste_waypoint_daarna_arrived(self):
         for kind in (K.NAV_SUCCEEDED, K.TASK_SUCCEEDED, K.TASK_SUCCEEDED, K.NAV_SUCCEEDED):

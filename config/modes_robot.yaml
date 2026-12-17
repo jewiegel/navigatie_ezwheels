@@ -1,0 +1,45 @@
+# Navigatiemodi voor de mode_manager (ModeManagerNode), echte robot. Simulatie: modes.yaml.
+# Wisselen: ros2 service call /set_mode my_bot_interfaces/srv/SetMode "{mode: kar}"
+# planner/controller/goal_checker: namen uit planner_plugins, controller_plugins en
+# goal_checker_plugins in nav2_params_robot.yaml. footprint: cart (rechthoek om
+# robot en kar, uit de kar-maten van mode_manager in de launch), of vaste hoekpunten [[x, y], ...]
+# in base_link: één lijst voor beide costmaps, of apart onder local_costmap en global_costmap.
+# inflation: [radius, cost_scaling_factor] van beide costmaps.
+# preconditions: cart_coupled = alleen met gekoppelde kar.
+
+default_mode: normaal   # bij het starten en na loskoppelen (cart/set_attached false)
+cart_mode: kar          # na koppelen (cart/set_attached true, door dock_cart)
+
+localization_nodes:     # lifecycle-nodes per soort lokalisatie
+  AMCL: [amcl]
+  SLAM: [slam_toolbox]  # geen lifecycle-node: wisselen tijdens het rijden wordt geweigerd;
+                        # exploratie start je met explore(_robot).launch.py (default_mode: exploratie)
+
+modes:
+  normaal:
+    planner: GridBased
+    controller: FollowPath
+    goal_checker: general_goal_checker
+    footprint: [[0.224, 0.000], [0.207, 0.086], [0.159, 0.159], [0.086, 0.207], [0.000, 0.224], [-0.086, 0.207], [-0.159, 0.159], [-0.207, 0.086], [-0.224, 0.000], [-0.207, -0.086], [-0.159, -0.159], [-0.086, -0.207], [0.000, -0.224], [0.086, -0.207], [0.159, -0.159], [0.207, -0.086]]   # 16-hoek, als in nav2_params_robot.yaml
+    inflation: [0.40, 3.0]    # als inflation_layer in nav2_params_robot.yaml
+    localization: AMCL
+  kar:
+    planner: CartPlanner          # toetst de hele voetafdruk
+    controller: CartFollowPath    # MPPI, ook achteruit
+    goal_checker: cart_goal_checker   # 0,35 m, eindrichting genegeerd
+    footprint: cart
+    # radius niet onder 0.86 (omschreven straal kar-voetafdruk): anders kunnen CartPlanner en
+    # MPPI niet snel toetsen. Scaling 6.0 bracht de kar zo krap langs obstakels dat hij
+    # niet meer kon keren; 3.0 houdt draairuimte.
+    inflation: [0.90, 3.0]
+    localization: AMCL
+    preconditions: [cart_coupled]
+  exploratie:                     # frontier-exploratie met slam_toolbox (explore(_robot).launch.py)
+    planner: GridBased
+    controller: ExplorationFollowPath   # MPPI, mag kort achteruit, exacte robotvorm
+    goal_checker: general_goal_checker
+    footprint:                    # eigen vorm: robot met beugel
+      local_costmap: [[0.22, 0.0], [0.205, 0.035], [0.17, 0.05], [0.12, 0.05], [0.12, 0.2], [0.1, 0.2], [0.1, 0.245], [-0.1, 0.245], [-0.1, 0.2], [-0.38, 0.2], [-0.38, -0.2], [-0.1, -0.2], [-0.1, -0.245], [0.1, -0.245], [0.1, -0.2], [0.12, -0.2], [0.12, -0.05], [0.17, -0.05], [0.205, -0.035]]
+      global_costmap: [[0.22, 0.245], [0.22, -0.245], [-0.38, -0.245], [-0.38, 0.245]]   # rechthoek eromheen
+    inflation: [0.8, 1.5]         # breed en zacht: midden door onbekende gangen
+    localization: SLAM

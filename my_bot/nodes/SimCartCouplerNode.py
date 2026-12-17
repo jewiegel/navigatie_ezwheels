@@ -8,7 +8,7 @@ kar nog niet klaar, of de eerste melding gemist) stuurt hij de gewenste stand el
 de plugin koppelt bij het opstarten vanzelf, ver van de kar.
 
 Interface:
-  sub  cart/attached  (std_msgs/Bool, transient_local)  gewenst, van CartModeNode
+  sub  cart/attached  (std_msgs/Bool, transient_local)  gewenst, van ModeManagerNode
   sub  /kar/state     (std_msgs/String)  'attached' / 'detached', via ros_gz_bridge
   pub  /kar/attach, /kar/detach  (std_msgs/Empty)  via ros_gz_bridge naar de plugin
 """
@@ -23,7 +23,7 @@ class SimCartCouplerNode(Node):
 
     def __init__(self):
         super().__init__('sim_cart_coupler')
-        self._wanted = False   # CartModeNode begint zonder kar
+        self._wanted = False   # ModeManagerNode begint zonder kar
         self._actual = None    # onbekend tot /kar/state iets meldt
         self._attach = self.create_publisher(Empty, '/kar/attach', 10)
         self._detach = self.create_publisher(Empty, '/kar/detach', 10)

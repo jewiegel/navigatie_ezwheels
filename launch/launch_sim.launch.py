@@ -48,12 +48,13 @@ def generate_launch_description():
     gazebo = IncludeLaunchDescription(
                 PythonLaunchDescriptionSource([os.path.join(
                     get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')]),
-                    launch_arguments={'gz_args': ['-r ', PathJoinSubstitution([
+                    launch_arguments={'gz_args': ['-r ', PythonExpression(["'' if '", LaunchConfiguration('gui'), "'.lower() == 'true' else '-s '"]), PathJoinSubstitution([
                     get_package_share_directory('my_bot'), 'worlds', LaunchConfiguration('world')])]
                 }.items(),
              )
     
-    twist_mux_params = os.path.join(package_name, 'config', 'twist_mux.yaml')
+    twist_mux_params = os.path.join(
+        get_package_share_directory(package_name), 'config', 'twist_mux.yaml')
     twist_mux = Node(
         package='twist_mux',
         executable='twist_mux',
@@ -88,6 +89,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('world', default_value='ziekenhuis_merged.sdf',
                               description='Wereldbestand in my_bot/worlds'),
+        DeclareLaunchArgument('gui', default_value='true',
+                              description='false: Gazebo zonder venster (alleen de server, scheelt veel CPU)'),
         # Startpose per wereld; overschrijfbaar met x:= y:= yaw:=.
         *[DeclareLaunchArgument(arg, default_value=PythonExpression([
             "'", hospital, "' if '", LaunchConfiguration('world'), "'.startswith('hospital_aws') else '0.0'"]))
@@ -95,6 +98,10 @@ def generate_launch_description():
         # Meshes van de AWS-ziekenhuiswereld (git clone naast dit pakket); de meubels komen van Gazebo Fuel.
         AppendEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH',
                                '/ros2_ws/src/aws-robomaker-hospital-world/models'),
+        # hospital_aws.sdf: dezelfde modellen met collision = visual (maak_modellen.py). Uit src,
+        # want de texturen zijn relatieve symlinks naar de AWS-clone hierboven.
+        AppendEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH',
+                               '/ros2_ws/src/navigatie_ezwheels/models/hospital_aws_exact'),
         # Fuel-cache in de gemounte workspace, anders downloadt elke nieuwe container ~56 MB opnieuw.
         SetEnvironmentVariable('IGN_FUEL_CACHE_PATH', '/ros2_ws/fuel_cache'),
         rsp,

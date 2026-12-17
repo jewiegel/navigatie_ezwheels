@@ -248,11 +248,11 @@
       "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
     },
     "RawMessages!planner": {
-      "topicPath": "/planner_selector", "diffEnabled": false, "diffMethod": "custom",
+      "topicPath": "/hospital/planner_selector", "diffEnabled": false, "diffMethod": "custom",
       "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
     },
     "RawMessages!controller": {
-      "topicPath": "/controller_selector", "diffEnabled": false, "diffMethod": "custom",
+      "topicPath": "/hospital/controller_selector", "diffEnabled": false, "diffMethod": "custom",
       "diffTopicPath": "", "showFullMessageForDiff": false, "expansion": "all"
     },
     "RawMessages!collision": {
