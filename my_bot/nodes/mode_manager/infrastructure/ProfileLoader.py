@@ -44,14 +44,22 @@ class ProfileLoader:
         missing = KEYS - spec.keys()
         if missing:
             raise ValueError(f'modus {name}: ontbreekt {sorted(missing)}')
-        radius, scaling = spec['inflation']
         footprint, polygons = ProfileLoader._footprint(name, spec['footprint'])
         return ModeProfile(
             name=name, planner=spec['planner'], controller=spec['controller'],
             goal_checker=spec['goal_checker'], footprint=footprint, polygons=polygons,
-            inflation_radius=float(radius), cost_scaling_factor=float(scaling),
+            inflation=ProfileLoader._inflation(name, spec['inflation']),
             localization=LocalizationType(spec['localization']),
             preconditions=tuple(spec.get('preconditions', ())))
+
+    @staticmethod
+    def _inflation(name: str, spec) -> tuple:
+        """[radius, scaling] (beide costmaps) of {local_costmap: [..], global_costmap: [..]}."""
+        per_costmap = spec if isinstance(spec, dict) else dict.fromkeys(COSTMAPS, spec)
+        if set(per_costmap) != set(COSTMAPS) or any(len(per_costmap[c]) != 2 for c in COSTMAPS):
+            raise ValueError(f'modus {name}: inflation moet [radius, scaling] of '
+                             f'{{local_costmap: [..], global_costmap: [..]}} zijn')
+        return tuple((float(per_costmap[c][0]), float(per_costmap[c][1])) for c in COSTMAPS)
 
     @staticmethod
     def _footprint(name: str, spec) -> tuple[FootprintType, tuple]:

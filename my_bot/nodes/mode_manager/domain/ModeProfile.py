@@ -21,8 +21,8 @@ class ModeProfile:
     controller: str     # controller_plugins
     goal_checker: str   # goal_checker_plugins
     footprint: FootprintType
-    inflation_radius: float
-    cost_scaling_factor: float
+    # (local_costmap, global_costmap), elk (inflation_radius, cost_scaling_factor)
+    inflation: tuple
     localization: LocalizationType
     preconditions: tuple[str, ...] = ()   # namen van Preconditions, bv. cart_coupled
     # POLYGON: (local_costmap, global_costmap), elk een tuple van (x, y) in base_link

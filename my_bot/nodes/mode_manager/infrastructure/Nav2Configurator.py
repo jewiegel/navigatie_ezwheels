@@ -9,7 +9,7 @@
   pub     local_costmap/footprint, global_costmap/footprint  (geometry_msgs/Polygon)  de
           footprint van de modus (modes.yaml), per costmap; cart: de rechthoek om robot en kar
   client  <costmap>/<costmap>/set_parameters  inflation_layer.inflation_radius en
-          cost_scaling_factor van beide costmaps
+          cost_scaling_factor per costmap (modes.yaml)
   client  <costmap>/clear_around_<costmap>  (nav2_msgs/ClearCostmapAroundRobot)  na wisselen
           naar de kar-voetafdruk: wielen die tijdens het inrijden als obstakel zijn gemarkeerd
           wissen; gemaskeerde stralen (+inf) ruimen ze zelf niet op
@@ -73,14 +73,14 @@ class Nav2Configurator(NavConfigurator):
 
     def _set_inflation(self) -> list[str]:
         """Inflation naar de costmaps die er zijn; geeft de namen van de rest."""
-        request = SetParameters.Request(parameters=[
-            Parameter(name=name, value=ParameterValue(type=ParameterType.PARAMETER_DOUBLE,
-                                                      double_value=value))
-            for name, value in (('inflation_layer.inflation_radius', self._profile.inflation_radius),
-                                ('inflation_layer.cost_scaling_factor',
-                                 self._profile.cost_scaling_factor))])
         waiting = []
-        for client, costmap in zip(self._inflation_clients, COSTMAPS):
+        for client, costmap, (radius, scaling) in zip(self._inflation_clients, COSTMAPS,
+                                                      self._profile.inflation):
+            request = SetParameters.Request(parameters=[
+                Parameter(name=name, value=ParameterValue(type=ParameterType.PARAMETER_DOUBLE,
+                                                          double_value=value))
+                for name, value in (('inflation_layer.inflation_radius', radius),
+                                    ('inflation_layer.cost_scaling_factor', scaling))])
             # Costmap nog niet op: _resend_to_new_costmaps zet hem zodra hij er is.
             if client.service_is_ready():
                 client.call_async(request)

@@ -142,8 +142,8 @@ class TestProfileLoader(unittest.TestCase):
                          ('CartPlanner', 'CartFollowPath', 'cart_goal_checker'))
         self.assertEqual(kar.footprint, FootprintType.CART)
         self.assertEqual(kar.preconditions, ('cart_coupled',))
-        self.assertEqual(sim.profiles['normaal'].inflation_radius, 0.55)
-        self.assertEqual(robot.profiles['normaal'].inflation_radius, 0.40)
+        self.assertEqual(sim.profiles['normaal'].inflation, ((0.55, 3.0), (0.55, 3.0)))
+        self.assertEqual(robot.profiles['normaal'].inflation, ((0.40, 3.0), (0.40, 3.0)))
         self.assertEqual(sim.localization_nodes, {LocalizationType.AMCL: ['amcl'],
                                                   LocalizationType.SLAM: ['slam_toolbox']})
         for config in (sim, robot):
@@ -212,6 +212,13 @@ class TestProfileLoader(unittest.TestCase):
             with self.subTest(footprint=footprint, localization=localization):
                 with self.assertRaises(ValueError):
                     self.load_text(base % (footprint, localization))
+        split = base.replace('inflation: [0.5, 3.0]', 'inflation: %s') % (
+            square, '{local_costmap: [1.0, 2.5], global_costmap: [0.6, 4.0]}', 'AMCL')
+        self.assertEqual(self.load_text(split).profiles['a'].inflation, ((1.0, 2.5), (0.6, 4.0)))
+        for inflation in ('[0.5]', '{local_costmap: [1.0, 2.5]}'):   # radius of global mist
+            with self.subTest(inflation=inflation), self.assertRaises(ValueError):
+                self.load_text(base.replace('inflation: [0.5, 3.0]', 'inflation: %s')
+                               % (square, inflation, 'AMCL'))
         with self.assertRaisesRegex(ValueError, 'ontbreekt'):
             self.load_text('default_mode: a\ncart_mode: a\nlocalization_nodes: {AMCL: [amcl]}\n'
                            'modes:\n  a: {planner: P}\n')

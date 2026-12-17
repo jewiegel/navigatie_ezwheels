@@ -7,8 +7,8 @@
   at launch from hospital_robot_bringup/config/timing.yaml (navigation.*).
 
   Plan to {goal} (replanned every second, so a new goal sent while driving is
-  picked up within a second; with the cart only when the goal changed, the path is
-  blocked or 10 s old) and follow until the goal checker reports it reached.
+  picked up within a second; with the cart only when the goal changed or the path is
+  10 s old, or after following failed) and follow until the goal checker reports it reached.
 
   If planning or following still fails after the grace retries (wait; with the cart
   also back up 0.3 m), the blockade procedure reports navigation/blocked=true once,
@@ -38,14 +38,16 @@
               <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="hospital/goal_checker_selector"/>
               <RateController hz="1.0">
                 <Fallback name="ReplanIfNeeded">
-                  <!-- Met kar: het pad houden zolang het doel gelijk is, het pad vrij is en het jonger is dan
-                       10 s. Smac koos elke seconde een ander, even goed pad en MPPI schommelde ertussen.
+                  <!-- Met kar: het pad houden zolang het doel gelijk is en het jonger is dan 10 s. Smac koos
+                       elke seconde een ander, even goed pad en MPPI schommelde ertussen. Geen IsPathValid:
+                       die toetst in Iron de hele kar-footprint, keurde in krappe ruimtes elk pad af en liet
+                       elke seconde opnieuw plannen (MPPI kwam niet op gang). Echt geblokkeerd: FollowPath
+                       faalt en GraceBeforeBlocked plant opnieuw.
                        Zonder kar (mismatch) elke seconde opnieuw plannen, zoals altijd. -->
                   <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="FAILURE">
                     <ReactiveSequence>
                       <Inverter><GlobalUpdatedGoal/></Inverter>
                       <Inverter><PathExpiringTimer seconds="10" path="{path}"/></Inverter>
-                      <IsPathValid path="{path}"/>
                     </ReactiveSequence>
                   </BlackboardCheckString>
                   <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>

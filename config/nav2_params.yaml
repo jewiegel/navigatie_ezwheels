@@ -439,7 +439,7 @@ planner_server:
       rotation_penalty: 1.0              # standaard 5.0: dan koos hij een keermanoeuvre (MPPI kan omkeerpunten niet volgen) boven op de plek draaien
       tolerance: 0.5
       allow_unknown: true
-      max_planning_time: 2.0
+      max_planning_time: 5.0             # 2 s: in krappe ruimtes time-out ("no valid path found"), pad kostte 3,7-5,8 s
       max_iterations: 1000000
       analytic_expansion_ratio: 3.5
       analytic_expansion_max_length: 3.0

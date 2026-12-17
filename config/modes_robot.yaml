@@ -4,7 +4,8 @@
 # goal_checker_plugins in nav2_params_robot.yaml. footprint: cart (rechthoek om
 # robot en kar, uit de kar-maten van mode_manager in de launch), of vaste hoekpunten [[x, y], ...]
 # in base_link: één lijst voor beide costmaps, of apart onder local_costmap en global_costmap.
-# inflation: [radius, cost_scaling_factor] van beide costmaps.
+# inflation: [radius, cost_scaling_factor] voor beide costmaps, of apart onder local_costmap
+# en global_costmap.
 # preconditions: cart_coupled = alleen met gekoppelde kar.
 
 default_mode: normaal   # bij het starten en na loskoppelen (cart/set_attached false)
@@ -31,7 +32,9 @@ modes:
     # radius niet onder 0.86 (omschreven straal kar-voetafdruk): anders kunnen CartPlanner en
     # MPPI niet snel toetsen. Scaling 6.0 bracht de kar zo krap langs obstakels dat hij
     # niet meer kon keren; 3.0 houdt draairuimte.
-    inflation: [0.90, 3.0]
+    inflation:                    # MPPI (local) als voorheen; CartPlanner (global) smal: zie modes.yaml
+      local_costmap: [0.90, 3.0]
+      global_costmap: [0.6, 4.0]
     localization: AMCL
     preconditions: [cart_coupled]
   exploratie:                     # frontier-exploratie met slam_toolbox (explore(_robot).launch.py)

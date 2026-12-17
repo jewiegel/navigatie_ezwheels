@@ -4,7 +4,8 @@
 # goal_checker_plugins in nav2_params.yaml. footprint: cart (rechthoek om robot en kar, uit de
 # kar-maten van mode_manager in de launch), of vaste hoekpunten [[x, y], ...] in base_link:
 # één lijst voor beide costmaps, of apart onder local_costmap en global_costmap.
-# inflation: [radius, cost_scaling_factor] van beide costmaps.
+# inflation: [radius, cost_scaling_factor] voor beide costmaps, of apart onder local_costmap
+# en global_costmap.
 # preconditions: cart_coupled = alleen met gekoppelde kar.
 
 default_mode: normaal   # bij het starten en na loskoppelen (cart/set_attached false)
@@ -28,7 +29,9 @@ modes:
     controller: CartFollowPath    # MPPI, ook achteruit
     goal_checker: cart_goal_checker   # 0,35 m, eindrichting genegeerd
     footprint: cart
-    inflation: [1.0, 2.5]         # planner en MPPI houden meer afstand
+    inflation:                    # MPPI (local) breed: houdt de kar midden in een doorgang;
+      local_costmap: [1.0, 2.5]   # CartPlanner (global) smal: met [1.0, 2.5] haalde hij in krappe
+      global_costmap: [0.6, 4.0]  # ruimtes zijn plantijd niet (sim-test banken en stoelen)
     localization: AMCL
     preconditions: [cart_coupled]
   exploratie:                     # frontier-exploratie met slam_toolbox (explore(_robot).launch.py)
