@@ -17,7 +17,7 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
 from . import (
-    axis_cmd, compose, inverse, measure_cart, point_cmd, points_in_lane, rotate_cmd,
+    axis_cmd, compose, drive_heading, inverse, measure_cart, points_in_lane, rotate_cmd,
     stable_points, transform)
 from ..WaypointTaskServerBase import TaskResult, WaypointTaskServerBase
 
@@ -34,6 +34,17 @@ LANE_MARGIN = 0.02        # m: punten zo dicht bij de robot geven een waarschuwi
 LANE_BLOCK_POINTS = 5     # zoveel punten binnen de robotbreedte = obstakel: niet inrijden
 MAX_RANGE_M = 3.0
 LOOP_S = 0.05
+# undock_cart: exact op de opgegeven plek voor het loskoppelen
+UNDOCK_TOL_XY, UNDOCK_TOL_TH = 0.01, math.radians(0.5)
+UNDOCK_ATTEMPTS = 3
+UNDOCK_MAX_OFFSET = 0.5   # m: verder weg heeft Nav2 hem niet bij de plek gebracht
+# dock_cart herhaling na "kar niet gevonden": kijkplek op de as van de kar
+VIEW_STEP_M, VIEW_MAX_M = 0.5, 2.5   # per herhaling zoveel verder terug, hooguit zover
+VIEW_MAX_OFFSET = 1.0                # m: verder van de kijkplek = waypoint klopt niet
+# Opzij corrigeren zonder zijwaarts te schuiven (diff-drive): steken, STEEK_M achteruit langs
+# de lijn en weer vooruit, beide met koerscorrectie naar de lijn. 0,5 m: 10 cm opzij -> ~5 mm.
+STEEK_M = 0.5
+STEEK_MAX_Y = 0.10   # verder opzij: eerst recht naar het punt rijden
 
 
 class _Abort(Exception):
@@ -57,7 +68,8 @@ class DockCarTask(WaypointTaskServerBase):
     2. Stilstaan en de kar meten in een ROI rond de opgegeven plek (zie CartRoi): de vrije
        rijbaan, en links en rechts daarvan de voor- en achterwielen; het midden daartussen is
        de middellijn. Vanaf dan geldt de gemeten kar-pose (odom-frame), niet meer AMCL.
-    3. Precies op de as van de kar zetten, STAGE_M ervoor, met de juiste richting; daar
+    3. Precies op de as van de kar zetten, STAGE_M ervoor, met de juiste richting (opzij
+       corrigeren door te steken, zie _drive_to); daar
        opnieuw meten met de punten van beide plekken samen, en zo nodig opnieuw uitlijnen.
     4. Recht naar binnen tot het midden op odometrie; richting bijdraaien. Onder de kar
        ziet de lidar de wielen maar half (rand van het blikveld): daar niet meten.
@@ -66,6 +78,12 @@ class DockCarTask(WaypointTaskServerBase):
     (één keer inmeten).
 
     Elke meting wordt bewaard in ~/.ros/dock_cart_<tijd>.json (punten, verwachting, uitkomst).
+
+    Herhaling (max_retries in de route) na "kar niet gevonden": eerst naar de kijkplek waar hij
+    hoort te staan: op de as van de verwachte kar (params), retry_view voor het kar-midden, met
+    de neus recht naar de kar; elke volgende herhaling VIEW_STEP_M verder terug (meer kar in
+    beeld). Vanaf daar opnieuw meten. Rijden op odometrie via cmd_vel, ook achteruit: de lidar
+    kijkt naar voren, dus achter de robot moet het vrij zijn.
 
     Vanaf stap 2 tot het einde staat docking/active op True (signal_manager: alarmlichten).
     Gelukt: cart/set_attached (ModeManagerNode) gaat op True: kar-modus, Nav2 rekent met de kar.
@@ -95,6 +113,8 @@ class DockCarTask(WaypointTaskServerBase):
         self._couple_forward = param('couple_forward', 0.05)
         # Zo ver mag de kar van de opgegeven plek staan (AMCL-fout + fout in de route).
         self._margin = param('search_margin', 0.25)
+        # Herhaling na "kar niet gevonden": kijkplek zover voor het verwachte kar-midden.
+        self._retry_view = param('retry_view', 1.5)
         self._tf = Buffer()
         self._tf_listener = TransformListener(self._tf, node)
         self._cmd = node.create_publisher(Twist, 'cmd_vel', 10)
@@ -123,6 +143,7 @@ class DockCarTask(WaypointTaskServerBase):
         self._scans = None         # lijst tijdens een meting, anders None
         self._cart = None          # gemeten pose van de kar (= doelpose) in odom
         self._evidence = []        # stabiele punten van alle meetplekken van deze poging (odom)
+        self._not_found = False    # vorige poging: kar niet gevonden (on_retry: rondkijken)
         self._cancelled = lambda: False
 
     # ── Actie ─────────────────────────────────────────────────────────────────
@@ -134,6 +155,7 @@ class DockCarTask(WaypointTaskServerBase):
             return TaskResult(False, 'dock_cart heeft params x, y (en yaw) nodig: kar in map')
         self._cancelled = cancelled
         self._entry = None
+        self._not_found = False
         try:
             feedback('kar zoeken')
             self._docking.publish(Bool(data=True))
@@ -145,9 +167,9 @@ class DockCarTask(WaypointTaskServerBase):
             self._cart = self._measure(compose(odom_map, target), self._margin)
             for attempt in range(1, STAGE_ATTEMPTS + 1):
                 feedback(f'uitlijnen voor de kar (poging {attempt})')
-                stage = (self._axle_x - STAGE_M, 0.0)   # wielas STAGE_M voor de gedockte plek
-                self._run(lambda: point_cmd(self._axle(), transform(self._cart, stage)))
-                self._run(lambda: self._rotate_cmd())
+                cart = self._cart   # robot-midden STAGE_M voor de gedockte plek
+                self._drive_to(compose(cart, (-STAGE_M, 0.0, 0.0)), STAGE_TOL_Y / 2)
+                self._cart = cart
                 self._cart = self._measure(self._cart, CHECK_MARGIN)
                 _, y, th = self._rel(self._axle())
                 self._log.info(f'Uitgelijnd voor de kar: y={1000 * y:+.1f} mm, '
@@ -215,9 +237,11 @@ class DockCarTask(WaypointTaskServerBase):
         """Vorige poging mislukt onder de kar (te onnauwkeurig, operator: niet goed): eerst
         recht terug naar de uitlijnplek, STAGE_M voor de kar, waar hij vandaan kwam. Onder de
         kar meet de lidar de wielen maar half. Gekoppeld? Dan eerst toestemming van de operator
-        en loskoppelen, zoals bij undock_cart. Mislukt voor het inrijden: hij staat al voor de
-        kar, niets te doen."""
+        en loskoppelen, zoals bij undock_cart. Kar niet gevonden: achteruit en rondkijken
+        (_look_again). Anders mislukt voor het inrijden: hij staat al voor de kar."""
         if self._entry is None:
+            if self._not_found:
+                return self._look_again(params, feedback, cancelled, attempt)
             return TaskResult(True, 'staat nog voor de kar')
         self._cancelled = cancelled
         self._cart = self._entry   # frame: x langs de inrijlijn, 0 = uitlijnplek
@@ -245,20 +269,56 @@ class DockCarTask(WaypointTaskServerBase):
             self._docking.publish(Bool(data=False))
             self._cart = None
 
+    def _look_again(self, params, feedback, cancelled, attempt):
+        """Kar niet gezien: naar de kijkplek op de as van de verwachte kar (zie klasse-docstring)
+        en recht naar de kar kijken."""
+        try:
+            cart = (float(params['x']), float(params['y']), float(params.get('yaw', 0.0)))
+        except (KeyError, TypeError, ValueError):
+            return TaskResult(False, 'dock_cart heeft params x, y (en yaw) nodig: kar in map')
+        self._cancelled = cancelled
+        try:
+            try:
+                odom_map = _pose_2d(self._tf.lookup_transform('odom', 'map', Time()))
+            except TransformException as e:
+                raise _Abort(f'geen map -> odom ({e})')
+            view = min(self._retry_view + (attempt - 1) * VIEW_STEP_M, VIEW_MAX_M)
+            goal = compose(odom_map, compose(cart, (-view, 0.0, 0.0)))   # robot-midden, odom
+            x, y, _ = compose(inverse(goal), self._base())
+            if math.hypot(x, y) > VIEW_MAX_OFFSET:
+                raise _Abort(f'robot staat {math.hypot(x, y):.2f} m van de kijkplek voor de kar '
+                             f'(max {VIEW_MAX_OFFSET} m): klopt het waypoint of x, y, yaw?')
+            self._docking.publish(Bool(data=True))
+            feedback(f'herhaling {attempt}: kar niet gezien, naar de kijkplek {view:.1f} m '
+                     'recht voor de kar')
+            self._drive_to(goal, STAGE_TOL_Y)
+            self._not_found = False
+            return TaskResult(True, f'op de kijkplek {view:.1f} m voor de kar, neus naar de kar')
+        except _Abort as e:
+            self._log.warn(f'dock_cart herhaling {attempt}: {e}')
+            return TaskResult(False, str(e))
+        finally:
+            self._stop()
+            self._docking.publish(Bool(data=False))
+            self._cart = None
+
     def undock(self, params, feedback, cancelled):
         """Kar loskoppelen en recht achteruit onder de kar uit rijden (de kar is alleen aan
-        de voorkant open). Standaard terug naar de uitlijnplek van dock_cart, STAGE_M voor
-        de kar: daar stond hij al, dus die plek is vrij. params: distance (m, optioneel).
+        de voorkant open). params: x, y, yaw = pose van het midden van de robot (map) waar de
+        kar moet blijven staan; distance (m, optioneel): standaard STAGE_M, zoals dock_cart.
 
-        Eerst toestemming van de operator (operator/confirm): de kar moet echt los zijn,
+        Eerst exact op x, y, yaw (_to_exact): binnen UNDOCK_TOL_XY en UNDOCK_TOL_TH, anders
+        mislukt. Dan toestemming van de operator (operator/confirm): de kar moet echt los zijn,
         anders trekt de robot hem mee. false = mislukt, de robot blijft gekoppeld staan.
         Dan loskoppelen (mode_manager: modus normaal; Gazebo laat de kar los) en achteruit op
         odometrie via cmd_vel: de lidar kijkt alleen naar voren en de collision_monitor zou de
         kar-wielen als obstakel zien."""
         try:
+            target = (float(params['x']), float(params['y']), float(params['yaw']))
             distance = float(params.get('distance', STAGE_M + self._extra))
-        except (TypeError, ValueError):
-            return TaskResult(False, 'undock_cart: distance moet een getal zijn (m)')
+        except (KeyError, TypeError, ValueError):
+            return TaskResult(False, 'undock_cart heeft params x, y, yaw nodig (midden van de '
+                                     'robot in map, waar de kar blijft) en optioneel distance (m)')
         if not 0.0 < distance <= 2.0:
             return TaskResult(False, f'undock_cart: distance {distance} m, moet 0-2 m zijn')
         self._cancelled = cancelled
@@ -273,6 +333,7 @@ class DockCarTask(WaypointTaskServerBase):
                 if not self._attached:
                     raise _Abort('geen kar gekoppeld (cart/attached is False): niets los te koppelen')
                 self._docking.publish(Bool(data=True))
+                self._to_exact(target, feedback)
                 self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit')
                 feedback('kar loskoppelen')
                 self._set_cart(False)
@@ -295,6 +356,54 @@ class DockCarTask(WaypointTaskServerBase):
             self._stop()
             self._docking.publish(Bool(data=False))
             self._cart = None
+
+    def _to_exact(self, target, feedback):
+        """Met de kar exact naar target (midden van de robot in map): de wielas recht naar zijn
+        punt (vooruit of achteruit, wat minder draaien kost), dan op de plek naar yaw draaien.
+        Draaien gaat om de wielas, dus die komt op target + axle_x. Opnieuw tot het binnen
+        UNDOCK_TOL_XY / UNDOCK_TOL_TH ligt, anders mislukt. Exact t.o.v. de kaart zoals AMCL
+        hem nu schat: vastgezet bij het begin (odom), AMCL-sprongen onderweg tellen niet."""
+        try:
+            goal = compose(_pose_2d(self._tf.lookup_transform('odom', 'map', Time())), target)
+        except TransformException as e:
+            raise _Abort(f'geen map -> odom ({e})')
+        x, y, th = compose(inverse(goal), self._base())
+        if math.hypot(x, y) > UNDOCK_MAX_OFFSET:
+            raise _Abort(f'robot staat {math.hypot(x, y):.2f} m van de undock-plek (max '
+                         f'{UNDOCK_MAX_OFFSET} m): het waypoint ligt te ver van x, y')
+        for attempt in range(1, UNDOCK_ATTEMPTS + 1):
+            feedback(f'exact op de undock-plek zetten (poging {attempt})')
+            self._drive_to(goal, UNDOCK_TOL_XY / 2)
+            x, y, th = compose(inverse(goal), self._base())
+            message = (f'undock-plek: afwijking x={1000 * x:+.1f} mm, y={1000 * y:+.1f} mm, '
+                       f'hoek={math.degrees(th):+.2f} graden')
+            self._log.info(message)
+            if math.hypot(x, y) <= UNDOCK_TOL_XY and abs(th) <= UNDOCK_TOL_TH:
+                return
+        raise _Abort(f'niet exact op de undock-plek na {UNDOCK_ATTEMPTS} pogingen: {message}')
+
+    def _drive_to(self, goal, tol_y):
+        """Robot-midden naar goal (odom), zonder kleine zijwaartse stukjes: daar komt een
+        diff-drive niet verder mee. Frame: de wielas op het doel (goal + axle_x, daar draait
+        hij om), x in de richting van goal.
+        1. Meer dan STEEK_MAX_Y opzij: eerst recht naar het punt (vooruit of achteruit).
+        2. Op de plek naar de richting van goal draaien.
+        3. Nog meer dan tol_y opzij: steken, STEEK_M achteruit langs de lijn (stuurt al naar
+           de lijn toe). Dan langs de lijn naar het punt, weer draaien."""
+        axle_goal = compose(goal, (self._axle_x, 0.0, 0.0))
+        self._cart = axle_goal
+        if abs(self._rel(self._axle())[1]) > STEEK_MAX_Y:
+            point = axle_goal[:2]
+            self._cart = (*point, drive_heading(self._axle(), point))
+            self._run(lambda: self._rotate_cmd())
+            self._run(lambda: axis_cmd(self._rel(self._axle()), 0.0))
+            self._cart = axle_goal
+        self._run(lambda: self._rotate_cmd())
+        if abs(self._rel(self._axle())[1]) > tol_y:
+            self._log.info(f'{100 * self._rel(self._axle())[1]:+.1f} cm naast de lijn: steken')
+            self._run(lambda: axis_cmd(self._rel(self._axle()), -STEEK_M))
+        self._run(lambda: axis_cmd(self._rel(self._axle()), 0.0))
+        self._run(lambda: self._rotate_cmd())
 
     def _on_exit_line(self):
         """Staat de robot nog op de lijn van de onderbroken loskoppeling? Is hij intussen
@@ -407,6 +516,7 @@ class DockCarTask(WaypointTaskServerBase):
         path = self._save(prior, margin, result)
         self._show(prior, margin, result)
         if result is None:
+            self._not_found = True
             raise _Abort(f'kar niet gevonden binnen {100 * margin:.0f} cm van de verwachte plek: '
                          f'{why}. Meting bewaard: {path}')
         pose = result['pose']

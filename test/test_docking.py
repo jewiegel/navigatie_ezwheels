@@ -15,8 +15,8 @@ import unittest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
 
 from actions.docking import (  # noqa: E402
-    axis_cmd, compose, inverse, measure_cart, point_cmd, points_in_lane, rotate_cmd,
-    stable_points, transform)
+    axis_cmd, compose, drive_heading, inverse, measure_cart, point_cmd, points_in_lane,
+    rotate_cmd, stable_points, transform, wrap)
 
 # De echte zorgkar: draai-assen van de zwenkwielen, wiel op lidarhoogte, naloop
 CASTORS = [(0.31, 0.35), (0.31, -0.35), (-0.31, 0.35), (-0.31, -0.35)]
@@ -237,6 +237,46 @@ class TestRegelaar(unittest.TestCase):
             self.assertLess(abs(pose[0] - stop), 0.005)
             self.assertLess(abs(pose[1]), 0.003)
             self.assertLess(abs(pose[2]), math.radians(1))
+
+    def test_exact_op_een_pose(self):
+        """Als undock_cart: rijlijn kiezen, as volgen naar het punt, dan op de plek draaien."""
+        goal = (0.30, -0.20, math.radians(80))
+        for start in ((0.0, 0.0, 0.3), (0.5, -0.1, 2.8), (0.31, -0.205, math.radians(70))):
+            pose = start
+            frame = (*goal[:2], drive_heading(pose, goal))
+            rel = lambda p: compose(inverse(frame), p)
+            pose = self.run_until_done(pose, lambda p: (
+                None if rotate_cmd(rel(p)[2]) is None else (0.0, rotate_cmd(rel(p)[2]))))
+            pose = self.run_until_done(pose, lambda p: axis_cmd(rel(p), 0.0))
+            pose = self.run_until_done(pose, lambda p: (
+                None if rotate_cmd(wrap(p[2] - goal[2])) is None
+                else (0.0, rotate_cmd(wrap(p[2] - goal[2])))))
+            self.assertLess(math.dist(pose[:2], goal[:2]), 0.01, start)
+            self.assertLess(abs(wrap(pose[2] - goal[2])), math.radians(0.5), start)
+
+    def test_steken_corrigeert_opzij_zonder_zijwaarts_te_rijden(self):
+        """Als DockCarTask._drive_to: draaien, STEEK_M (0.5) achteruit langs de lijn, vooruit
+        naar het punt, draaien. Tot 10 cm opzij eindigt binnen 6 mm, nooit dwars gedraaid."""
+        rot = lambda p: None if rotate_cmd(p[2]) is None else (0.0, rotate_cmd(p[2]))  # noqa: E731
+        for start in ((0.0, 0.03, 0.0), (0.0, 0.10, math.radians(5)), (0.1, -0.06, -0.05)):
+            pose = self.run_until_done(start, rot)
+            worst = 0.0
+            for stop in (-0.5, 0.0):
+                for _ in range(4000):
+                    out = axis_cmd(pose, stop)
+                    if out is None:
+                        break
+                    pose = drive(pose, *out)
+                    worst = max(worst, abs(pose[2]))
+            pose = self.run_until_done(pose, rot)
+            self.assertLess(abs(pose[1]), 0.006, start)
+            self.assertLess(abs(pose[0]), 0.005, start)
+            self.assertLess(worst, 0.35, start)   # hooguit MAX_COURSE + overshoot, geen kwartslag
+
+    def test_rijlijn_achteruit_als_dat_minder_draaien_is(self):
+        self.assertAlmostEqual(drive_heading((0, 0, 0), (1, 0)), 0.0)
+        self.assertAlmostEqual(abs(drive_heading((0, 0, 0), (-1, 0))), 0.0)   # achteruit
+        self.assertAlmostEqual(drive_heading((0, 0, 0), (0, 1)), math.pi / 2)
 
 
 if __name__ == '__main__':

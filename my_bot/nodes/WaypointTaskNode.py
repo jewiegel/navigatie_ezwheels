@@ -13,8 +13,8 @@ Interface:
           client cart/set_attached (std_srvs/SetBool, ModeManagerNode): True na gelukt docken
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
-  action  undock_cart  (idem)  na toestemming van de operator kar loskoppelen
-          (cart/set_attached False) en recht achteruit eronder uit (standaard 1 m, params
+  action  undock_cart  (idem)  exact op params x, y, yaw (robot-midden, map; 1 cm, 0,5 graden),
+          dan na toestemming van de operator kar loskoppelen (cart/set_attached False) en recht achteruit eronder uit (standaard 1 m, params
           distance); alleen als cart/attached True is
   service operator/confirm (std_srvs/SetBool): de robot staat stil tot de operator antwoordt,
           na dock_cart (kar zit vast?) en vóór het achteruitrijden bij undock_cart (kar los?):
@@ -29,6 +29,8 @@ Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   drive_in_extra      zoveel rijdt base_link voorbij het kar-midden door       (0.0)
   couple_forward      na het koppelen nog zoveel recht vooruit, met de kar mee (0.05)
   robot_half_width    halve breedte van de robot (rijbaan: minstens 2x dit vrij) (0.245)
+  retry_view          herhaling na "kar niet gevonden": kijkplek op de as, zover voor het
+                      verwachte kar-midden (+0.5 m per volgende herhaling)     (1.5)
 """
 import json
 

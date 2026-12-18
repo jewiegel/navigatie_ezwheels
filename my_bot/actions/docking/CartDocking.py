@@ -79,6 +79,14 @@ def point_cmd(robot, point, tol: float = 0.005, lateral_tol: float = 0.015):
     return _with_min(0.6 * ahead, V_MIN, V_MAX), w
 
 
+def drive_heading(robot, point):
+    """Richting van de rijlijn van robot (as-pose) naar point: recht ernaartoe, of andersom
+    (achteruit rijden) als dat minder draaien kost. Voor axis_cmd met stop_x = 0 in het frame
+    (point, richting)."""
+    h = math.atan2(point[1] - robot[1], point[0] - robot[0])
+    return h if abs(wrap(h - robot[2])) <= math.pi / 2 else wrap(h + math.pi)
+
+
 def axis_cmd(rel, stop_x: float, v_max: float = 0.08, tol: float = 0.003):
     """(v, w) om langs de x-as van een frame naar x = stop_x te rijden; None = klaar.
 

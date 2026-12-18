@@ -145,7 +145,10 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   (gevarenlichten, toeter); verder met `cancel_mission` en de route opnieuw starten. Bij een
   herhaling roept een eigen actie eerst `on_retry()` aan (verplicht in elke `WaypointTaskServerBase`):
   `dock_cart` rijdt dan eerst terug naar de uitlijnplek voor de kar (gekoppeld: eerst toestemming
-  van de operator en loskoppelen). Zie route `acties_demo`:
+  van de operator en loskoppelen); had hij de kar niet gevonden, dan rijdt hij naar de plek
+  waar hij hoort te staan: op de as van de verwachte kar (`params`), `retry_view` (1,5 m) voor
+  het kar-midden, neus recht naar de kar; elke volgende herhaling 0,5 m verder terug (tot
+  2,5 m). Staat hij meer dan 1 m van die plek, dan mislukt het (klopt het waypoint?). Zie route `acties_demo`:
   ```yaml
   - name: keerpunt
     x: 3.19
@@ -204,14 +207,19 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   ```
   Bij `false` stopt de missie in `WAITING_OPERATOR`. Er is geen timeout: hij wacht tot er
   geantwoord wordt (of `cancel_mission`).
-- **`undock_cart`** vraagt eerst de operator of de kar los is; pas na `true` koppelt hij los
+- **`undock_cart`** zet de robot eerst exact op `params: {x, y, yaw}` (midden van de robot in
+  `map`, waar de kar moet blijven): binnen 1 cm en 0,5°, tot 3 pogingen, anders mislukt.
+  Exact ten opzichte van de kaart zoals AMCL hem bij de start schat. Het waypoint moet al
+  binnen 0,5 m liggen (Nav2 brengt hem, dit stuk rijdt hij zelf, buiten de collision_monitor).
+  Daarna vraagt hij de operator of de kar los is; pas na `true` koppelt hij los
   (`cart/set_attached false`: modus `normaal`, in Gazebo laat de kar los) en rijdt recht achteruit eronder uit, standaard 1 m: terug naar de plek
-  waar `dock_cart` uitlijnde. Optioneel `params: {distance: 1.2}` (m, hooguit 2). Weigert als er
+  waar `dock_cart` uitlijnde. Optioneel `distance: 1.2` (m, hooguit 2). Weigert als er
   geen kar gekoppeld is, behalve na een onderbroken `undock_cart` (geannuleerd): dan maakt hij
   het achteruitrijden af, zolang de robot nog op die lijn staat. Achteruit kijkt de lidar niet: de plek achter de robot moet vrij zijn.
   Gevarenlichten staan aan tijdens het loskoppelen. Los proberen:
   ```bash
-  ros2 action send_goal /undock_cart my_bot_interfaces/action/WaypointTask '{params_json: "{}"}' --feedback
+  ros2 action send_goal /undock_cart my_bot_interfaces/action/WaypointTask \
+    '{params_json: "{\"x\": 6.0, \"y\": 6.6, \"yaw\": 0.0}"}' --feedback
   ```
 - **Navigatiemodus** (mode_manager): na `dock_cart` staat hij vanzelf op `kar`. Met de hand:
   ```bash
