@@ -137,6 +137,11 @@ for y in (y0, y1):                              # zijkanten
     for z in (0.5, 1.45):                       # witte scharnierclips
         box(0.04, 0.035, 0.05, x0 + 0.01, y, z, WHITE)
 
+# Koppelbout: midden onder de bodem. De robot vergrendelt hem met de klink na dock_cart; een
+# inductieve sensor op de robot ziet hem (simulatie: SimCouplerHardwareNode). Alleen visual.
+BOLT_R, BOLT_L = 0.012, 0.04
+rod(BOLT_R, BOLT_L, 0, 0, PLATE_Z0 - BOLT_L / 2, 'z', GREY)
+
 mass, ixx = 35.0, 35.0 * (W ** 2 + H ** 2) / 12
 body = '\n'.join(out)
 SIM_CART_CENTER_X = -0.30   # = -DRIVE_IN_EXTRA in robot.launch.py
@@ -167,6 +172,7 @@ sys.stdout.write(f'''<?xml version="1.0"?>
      0.22 m met ijzeren beugel, draai-assen 0.62 x 0.70 m; bodem op poten met 0.33 m vrije
      hoogte, zodat de robot eronder past.
      Open voorkant langs +x. Wielen zonder wrijving: de robot neemt de kar mee na dock_cart.
+     Koppelbout midden onder de bodem.
      Gegenereerd uit basisvormen; oorsprong midden op de vloer. -->
 <sdf version="1.9">
   <model name="rolcontainer">
@@ -179,6 +185,16 @@ sys.stdout.write(f'''<?xml version="1.0"?>
       </inertial>
 {body}
     </link>
+    <!-- Echte wereldpositie van de kar voor de gesimuleerde koppelsensor
+         (SimCouplerHardwareNode); het topic gaat uit van de modelnaam 'kar' (sim.launch.py). -->
+    <plugin filename="ignition-gazebo-odometry-publisher-system"
+            name="ignition::gazebo::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>kar</robot_base_frame>
+      <odom_topic>/model/kar/odometry</odom_topic>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>2</dimensions>
+    </plugin>
   </model>
 </sdf>
 ''')

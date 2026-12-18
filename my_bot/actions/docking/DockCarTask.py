@@ -8,7 +8,7 @@ import time
 
 from geometry_msgs.msg import Point, Twist
 from rclpy.duration import Duration
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
@@ -45,6 +45,8 @@ VIEW_MAX_OFFSET = 1.0                # m: verder van de kijkplek = waypoint klop
 # de lijn en weer vooruit, beide met koerscorrectie naar de lijn. 0,5 m: 10 cm opzij -> ~5 mm.
 STEEK_M = 0.5
 STEEK_MAX_Y = 0.10   # verder opzij: eerst recht naar het punt rijden
+RELEASE_CHECK_M = 0.10    # undock: zo ver achteruit moet de koppelbout uit de sensor zijn
+COUPLER_TIMEOUT_S = 8.0   # coupler/lock antwoordt na de reistijd van de klink (~0,5 s)
 
 
 class _Abort(Exception):
@@ -84,6 +86,9 @@ class DockCarTask(WaypointTaskServerBase):
     de neus recht naar de kar; elke volgende herhaling VIEW_STEP_M verder terug (meer kar in
     beeld). Vanaf daar opnieuw meten. Rijden op odometrie via cmd_vel, ook achteruit: de lidar
     kijkt naar voren, dus achter de robot moet het vrij zijn.
+    5. Klink vergrendelen (coupler/lock, CouplerNode): alleen als de inductieve sensor de
+       koppelbout ziet; anders mislukt (robot staat niet goed onder de kar).
+       Zonder klink (use_coupler false, bv. with_cart): deze stap overslaan.
 
     Vanaf stap 2 tot het einde staat docking/active op True (signal_manager: alarmlichten).
     Gelukt: cart/set_attached (ModeManagerNode) gaat op True: kar-modus, Nav2 rekent met de kar.
@@ -115,6 +120,8 @@ class DockCarTask(WaypointTaskServerBase):
         self._margin = param('search_margin', 0.25)
         # Herhaling na "kar niet gevonden": kijkplek zover voor het verwachte kar-midden.
         self._retry_view = param('retry_view', 1.5)
+        # Klink met sensor (CouplerNode). false: geen klink, alleen cart/set_attached.
+        self._use_coupler = param('use_coupler', True)
         self._tf = Buffer()
         self._tf_listener = TransformListener(self._tf, node)
         self._cmd = node.create_publisher(Twist, 'cmd_vel', 10)
@@ -126,6 +133,11 @@ class DockCarTask(WaypointTaskServerBase):
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self._set_attached = node.create_client(SetBool, 'cart/set_attached',
                                                 callback_group=callback_group)
+        self._coupler = node.create_client(SetBool, 'coupler/lock', callback_group=callback_group)
+        self._bolt = False
+        node.create_subscription(Bool, 'coupler/bolt_detected',
+                                 lambda m: setattr(self, '_bolt', m.data), qos_profile_sensor_data,
+                                 callback_group=callback_group)
         node.create_subscription(LaserScan, '/laser_1/scan_filtered', self._on_scan, 10,
                                  callback_group=callback_group)
         self._attached = False
@@ -214,6 +226,9 @@ class DockCarTask(WaypointTaskServerBase):
                        f'hoek={math.degrees(th):+.2f} graden (odometrie t.o.v. de laatste meting)')
             if math.hypot(x, y) > FINAL_TOL_XY or abs(th) > FINAL_TOL_TH:
                 raise _Abort('te onnauwkeurig ' + message)
+            if self._use_coupler:
+                feedback('klink vergrendelen')
+                self._lock_coupler(True)
             self._set_cart(True)
             self._log.info(message)
             if self._couple_forward > 0.0:
@@ -237,7 +252,7 @@ class DockCarTask(WaypointTaskServerBase):
         """Vorige poging mislukt onder de kar (te onnauwkeurig, operator: niet goed): eerst
         recht terug naar de uitlijnplek, STAGE_M voor de kar, waar hij vandaan kwam. Onder de
         kar meet de lidar de wielen maar half. Gekoppeld? Dan eerst toestemming van de operator
-        en loskoppelen, zoals bij undock_cart. Kar niet gevonden: achteruit en rondkijken
+        en loskoppelen, zoals bij undock_cart (klink open, bout moet loskomen). Kar niet gevonden: achteruit en rondkijken
         (_look_again). Anders mislukt voor het inrijden: hij staat al voor de kar."""
         if self._entry is None:
             if self._not_found:
@@ -252,13 +267,16 @@ class DockCarTask(WaypointTaskServerBase):
                 raise _Abort('robot staat niet meer op de inrijlijn (weggereden?): zet hem '
                              'met de hand voor de kar en start opnieuw')
             self._docking.publish(Bool(data=True))
+            if self._use_coupler:   # ook als set_attached mislukte: de klink kan al dicht zijn
+                self._lock_coupler(False)
             if self._attached:
                 self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit '
                                         'voor een nieuwe poging')
                 self._set_cart(False)
                 time.sleep(SETTLE_S)
             feedback(f'herhaling {attempt}: terug naar de uitlijnplek voor de kar')
-            self._run(lambda: axis_cmd(self._rel(self._axle()), 0.0))
+            start_x = self._rel(self._axle())[0]
+            self._run(lambda: self._drive_out_cmd(0.0, start_x))
             self._entry = None
             return TaskResult(True, 'terug op de uitlijnplek')
         except _Abort as e:
@@ -308,11 +326,12 @@ class DockCarTask(WaypointTaskServerBase):
         kar moet blijven staan; distance (m, optioneel): standaard STAGE_M, zoals dock_cart.
 
         Eerst exact op x, y, yaw (_to_exact): binnen UNDOCK_TOL_XY en UNDOCK_TOL_TH, anders
-        mislukt. Dan toestemming van de operator (operator/confirm): de kar moet echt los zijn,
-        anders trekt de robot hem mee. false = mislukt, de robot blijft gekoppeld staan.
-        Dan loskoppelen (mode_manager: modus normaal; Gazebo laat de kar los) en achteruit op
-        odometrie via cmd_vel: de lidar kijkt alleen naar voren en de collision_monitor zou de
-        kar-wielen als obstakel zien."""
+        mislukt. Dan de klink open (coupler/lock false) en toestemming van de operator
+        (operator/confirm): de kar moet echt los zijn, anders trekt de robot hem mee. false =
+        mislukt, de robot blijft staan. Dan loskoppelen (mode_manager: modus normaal) en
+        achteruit. Na RELEASE_CHECK_M achteruit moet de koppelbout uit de sensor zijn; ziet hij
+        hem nog, dan rijdt de kar mee: stoppen. Achteruit op odometrie via cmd_vel: de lidar
+        kijkt alleen naar voren en de collision_monitor zou de kar-wielen als obstakel zien."""
         try:
             target = (float(params['x']), float(params['y']), float(params['yaw']))
             distance = float(params.get('distance', STAGE_M + self._extra))
@@ -334,6 +353,9 @@ class DockCarTask(WaypointTaskServerBase):
                     raise _Abort('geen kar gekoppeld (cart/attached is False): niets los te koppelen')
                 self._docking.publish(Bool(data=True))
                 self._to_exact(target, feedback)
+                if self._use_coupler:
+                    feedback('klink openen')
+                    self._lock_coupler(False)
                 self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit')
                 feedback('kar loskoppelen')
                 self._set_cart(False)
@@ -342,7 +364,10 @@ class DockCarTask(WaypointTaskServerBase):
                 self._exit = (self._axle(), distance)
             feedback('achteruit onder de kar uit rijden')
             self._cart, distance = self._exit
-            self._run(lambda: axis_cmd(self._rel(self._axle()), -distance))
+            # Bout-controle vanaf hier: na een onderbroken undock (kar meegesleept, klink daarna
+            # open) begint dit stuk met de bout nog boven de sensor.
+            start_x = self._rel(self._axle())[0]
+            self._run(lambda: self._drive_out_cmd(-distance, start_x))
             self._exit = None
             x, y, _ = self._rel(self._axle())
             message = (f'losgekoppeld en {-x:.2f} m achteruit gereden '
@@ -404,6 +429,28 @@ class DockCarTask(WaypointTaskServerBase):
             self._run(lambda: axis_cmd(self._rel(self._axle()), -STEEK_M))
         self._run(lambda: axis_cmd(self._rel(self._axle()), 0.0))
         self._run(lambda: self._rotate_cmd())
+
+    def _drive_out_cmd(self, stop_x, start_x):
+        """Achteruit naar stop_x (frame self._cart); na RELEASE_CHECK_M (vanaf start_x) moet de
+        koppelbout uit de sensor zijn, anders rijdt de kar mee: de servo heeft geen feedback, dit is de enige
+        controle dat de klink echt open is."""
+        rel = self._rel(self._axle())
+        driven = start_x - rel[0]
+        if self._use_coupler and driven > RELEASE_CHECK_M and self._bolt:
+            raise _Abort(f'koppelbout na {100 * driven:.0f} cm nog in de sensor: de kar rijdt '
+                         'mee (klink niet open?). Gestopt')
+        return axis_cmd(rel, stop_x)
+
+    def _lock_coupler(self, lock):
+        """Klink vergrendelen of openen via CouplerNode; wacht tot hij klaar is."""
+        what = 'klink vergrendelen' if lock else 'klink openen'
+        if not self._coupler.wait_for_service(timeout_sec=2.0):
+            raise _Abort(f'{what}: coupler niet bereikbaar (coupler/lock)')
+        response = self._wait(self._coupler.call_async(SetBool.Request(data=lock)),
+                              COUPLER_TIMEOUT_S)
+        if not response.success:
+            raise _Abort(f'{what}: {response.message}')
+        self._log.info(f'{what}: {response.message}')
 
     def _on_exit_line(self):
         """Staat de robot nog op de lijn van de onderbroken loskoppeling? Is hij intussen

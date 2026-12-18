@@ -10,6 +10,8 @@ Interface:
           gebruikt: navigate_to_pose (Nav2), /laser_1/scan_filtered, tf, pub cmd_vel (rechtstreeks:
           de collision_monitor zou de kar-wielen als obstakel zien)
           pub docking/active (std_msgs/Bool, transient_local): True tijdens het koppelen
+          client coupler/lock (std_srvs/SetBool, CouplerNode): klink vergrendelen na het inrijden
+          sub coupler/bolt_detected (std_msgs/Bool): undock_cart controleert dat de bout loskomt
           client cart/set_attached (std_srvs/SetBool, ModeManagerNode): True na gelukt docken
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
@@ -31,6 +33,7 @@ Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   robot_half_width    halve breedte van de robot (rijbaan: minstens 2x dit vrij) (0.245)
   retry_view          herhaling na "kar niet gevonden": kijkplek op de as, zover voor het
                       verwachte kar-midden (+0.5 m per volgende herhaling)     (1.5)
+  use_coupler         klink vergrendelen/openen via coupler/lock; false = geen klink (True)
 """
 import json
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Ros2CartMonitor: houdt bij of de kar gekoppeld is en meldt dat op cart/attached.
 
-  pub  cart/attached  (std_msgs/Bool, transient_local)  CartModeNode (scanfilter) en in de
-                      simulatie SimCartCouplerNode volgen dit
+  pub  cart/attached  (std_msgs/Bool, transient_local)  CartModeNode (scanfilter) en
+                      dock_cart/undock_cart volgen dit
 
-Er is geen sensor voor 'gekoppeld': dock_cart meldt het via cart/set_attached (ModeManagerNode).
+dock_cart meldt het via cart/set_attached (ModeManagerNode), nadat de klink vergrendeld is
+(CouplerNode: inductieve sensor + servo). Dit is de navigatiekant; de klink zelf staat op
+coupler/state.
 """
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
