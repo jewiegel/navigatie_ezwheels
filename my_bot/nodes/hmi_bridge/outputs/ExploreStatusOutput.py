@@ -7,11 +7,11 @@ from hmi_bridge.outputs.MqttOutput import MqttOutput
 
 TOPIC = 'robot/outputs/explore_status'
 # ID van de multistate-lamp (NV4 D0080)
-READY, MAPPING, COMPLETE = b'1', b'2', b'4'
+READY, MAPPING, COMPLETE = b'0', b'1', b'3'
 
 
 class ExploreStatusOutput(MqttOutput):
-    """Exploratiestatus: "1" = klaar om te scannen, "2" = bezig met mappen, "4" = voltooid.
+    """Exploratiestatus: "0" = klaar om te scannen, "1" = bezig met mappen, "3" = voltooid.
 
     Mappen = de node frontier_explorer draait (alleen in explore-robot). Zo klopt de lamp ook
     als die stack crasht of met de hand gestart is; DDS ziet een node pas na 1-3 s.

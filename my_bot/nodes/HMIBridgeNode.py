@@ -16,7 +16,7 @@ Topics (zelfde als de oude mqtt_hmi_bridge; uitgangen en knoppen zijn "1"/"0"):
                 robot/patrol_state, outputs/state_id    StateOutput    (mission_status,
                                                                         navigation/blocked)
                 robot/outputs/batterij                  BatteryOutput  (battery_state)
-                robot/outputs/explore_status ("1"/"2"/"4")  ExploreStatusOutput (frontier_explorer, exploration_complete)
+                robot/outputs/explore_status ("0"/"1"/"3")  ExploreStatusOutput (frontier_explorer, exploration_complete)
   HMI -> robot  robot/start                             StartButtonInput  (start_route)
                 robot/stop                              StopButtonInput   (cancel_mission)
                 robot/kar                               KarButtonInput    (initialpose, start_route)
