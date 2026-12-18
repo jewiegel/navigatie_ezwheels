@@ -129,8 +129,12 @@ class TestOutputs(unittest.TestCase):
         node.nodes = ['hmi_bridge', 'frontier_explorer']
         self.assertEqual(status.payloads(0.5), {topic: b'1'})     # pas na 1 s opnieuw kijken
         self.assertEqual(status.payloads(1.0), {topic: b'2'})
+        node.subs['exploration_complete'](None)
+        self.assertEqual(status.payloads(1.5), {topic: b'4'})
         node.nodes = ['hmi_bridge']
         self.assertEqual(status.payloads(2.0), {topic: b'1'})
+        node.nodes = ['hmi_bridge', 'frontier_explorer']
+        self.assertEqual(status.payloads(3.0), {topic: b'2'})     # nieuwe exploratie: niet meer voltooid
 
 
 class TestInputs(unittest.TestCase):
