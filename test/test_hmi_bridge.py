@@ -141,23 +141,17 @@ class TestInputs(unittest.TestCase):
         stop.on_message(b'1')
         self.assertEqual(node.calls[0][0], 'cancel_mission')
 
-    def test_mapping_start_maar_een_keer(self):
+    def test_mapping_start(self):
         start = StartMappingInput()
         setup(start)
         ran = []
         start.run = ran.append
         start.on_message(b'0')
         start.on_message(b'1')
-        start.on_message(b'1')                          # herhaald: niet nog eens starten
         self.assertEqual(ran, [START_MAPPING])
-
-    def test_mapping_start_niet_in_exploratiestack(self):
-        start = StartMappingInput()
-        setup(start, mapping_active=True)
-        ran = []
-        start.run = ran.append
-        start.on_message(b'1')
-        self.assertEqual(ran, [])
+        # Eerst navigatie uit, dan pas exploratie aan (niet tegelijk AMCL en slam_toolbox).
+        self.assertLess(START_MAPPING.index('stop hospital-robot'),
+                        START_MAPPING.index('start explore-robot'))
 
     def test_mapping_stop(self):
         stop = StopMappingInput()

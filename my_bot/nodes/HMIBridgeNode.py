@@ -20,7 +20,7 @@ Topics (zelfde als de oude mqtt_hmi_bridge; uitgangen en knoppen zijn "1"/"0"):
                 robot/stop                              StopButtonInput   (cancel_mission)
                 robot/kar                               KarButtonInput    (initialpose, start_route)
                 robot/manual, robot/service             ModeInput -> EZ-Way amr_manager/request
-                robot/mapping/start, robot/mapping/stop  Start/StopMappingInput (explore_robot.launch.py aan/uit)
+                robot/mapping/start, robot/mapping/stop  Start/StopMappingInput (supervisor: explore-robot <-> hospital-robot)
   EZ-Way        amr_manager/result                      EzWayResultInput  (alleen loggen)
 
 ROS:

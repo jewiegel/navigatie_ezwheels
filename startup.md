@@ -27,6 +27,13 @@ container (`~/.config/ez-way/supervisor/hospital-robot.conf`, log in
 `supervisorctl stop hospital-robot`, anders draait alles dubbel. Weer aan:
 `supervisorctl start hospital-robot`.
 
+**HMI-bridge en mapping:** de HMI-bridge is een eigen supervisor-programma (`hmi-bridge.conf`,
+log `~/.local/ez-way/log/hmi-bridge.log`) en draait altijd; `hospital-robot.conf` start daarom
+met `hmi:=false`. De mapping-knoppen op de HMI wisselen via supervisor: start = `hospital-robot`
+uit en `explore-robot` aan, stop = andersom. Handmatig `robot.launch.py` starten terwijl
+`hmi-bridge` draait: geef `hmi:=false` mee, anders gooien twee bridges met dezelfde
+MQTT-naam elkaar steeds van de broker.
+
 ## 1. Voorwaarden
 
 | Onderdeel | Door | |
