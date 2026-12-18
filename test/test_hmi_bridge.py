@@ -22,6 +22,7 @@ from hmi_bridge.inputs.StartMappingInput import START_MAPPING, STOP_MAPPING, Sta
 from hmi_bridge.inputs.StopButtonInput import StopButtonInput  # noqa: E402
 from hmi_bridge.outputs.BatteryOutput import BatteryOutput  # noqa: E402
 from hmi_bridge.outputs.BuzzerOutput import BuzzerOutput  # noqa: E402
+from hmi_bridge.outputs.ExploreStatusOutput import ExploreStatusOutput  # noqa: E402
 from hmi_bridge.outputs.LampsOutput import LampsOutput  # noqa: E402
 from hmi_bridge.outputs.StateOutput import StateOutput  # noqa: E402
 
@@ -32,6 +33,7 @@ class FakeNode:
     def __init__(self, **params):
         self.params, self.t = params, 0.0
         self.subs, self.calls, self.published, self.logs = {}, [], [], []
+        self.nodes = []
 
     def declare_parameter(self, name, default):
         return SimpleNamespace(value=self.params.get(name, default))
@@ -47,6 +49,9 @@ class FakeNode:
 
     def mqtt_publish(self, topic, payload):
         self.published.append((topic, payload))
+
+    def get_node_names(self):
+        return self.nodes
 
     def now(self):
         return self.t
@@ -115,6 +120,17 @@ class TestOutputs(unittest.TestCase):
         node = setup(battery, battery_empty_v=0.0)      # percentage van de driver
         node.subs['battery_state'](BatteryState(percentage=0.87))
         self.assertEqual(battery.payloads(0), {'robot/outputs/batterij': b'87'})
+
+    def test_exploratiestatus(self):
+        status = ExploreStatusOutput()
+        node = setup(status)
+        topic = 'robot/outputs/explore_status'
+        self.assertEqual(status.payloads(0.0), {topic: b'1'})
+        node.nodes = ['hmi_bridge', 'frontier_explorer']
+        self.assertEqual(status.payloads(0.5), {topic: b'1'})     # pas na 1 s opnieuw kijken
+        self.assertEqual(status.payloads(1.0), {topic: b'2'})
+        node.nodes = ['hmi_bridge']
+        self.assertEqual(status.payloads(2.0), {topic: b'1'})
 
 
 class TestInputs(unittest.TestCase):

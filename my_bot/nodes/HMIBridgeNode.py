@@ -16,6 +16,7 @@ Topics (zelfde als de oude mqtt_hmi_bridge; uitgangen en knoppen zijn "1"/"0"):
                 robot/patrol_state, outputs/state_id    StateOutput    (mission_status,
                                                                         navigation/blocked)
                 robot/outputs/batterij                  BatteryOutput  (battery_state)
+                robot/outputs/explore_status ("1"/"2")  ExploreStatusOutput (draait frontier_explorer?)
   HMI -> robot  robot/start                             StartButtonInput  (start_route)
                 robot/stop                              StopButtonInput   (cancel_mission)
                 robot/kar                               KarButtonInput    (initialpose, start_route)
@@ -53,6 +54,7 @@ from hmi_bridge.inputs.StartMappingInput import StartMappingInput, StopMappingIn
 from hmi_bridge.inputs.StopButtonInput import StopButtonInput
 from hmi_bridge.outputs.BatteryOutput import BatteryOutput
 from hmi_bridge.outputs.BuzzerOutput import BuzzerOutput
+from hmi_bridge.outputs.ExploreStatusOutput import ExploreStatusOutput
 from hmi_bridge.outputs.LampsOutput import LampsOutput
 from hmi_bridge.outputs.StateOutput import StateOutput
 
@@ -64,7 +66,7 @@ def make_inputs():
 
 
 def make_outputs():
-    return [LampsOutput(), BuzzerOutput(), StateOutput(), BatteryOutput()]
+    return [LampsOutput(), BuzzerOutput(), StateOutput(), BatteryOutput(), ExploreStatusOutput()]
 
 
 class HMIBridgeNode(Node):
