@@ -7,8 +7,9 @@ Alleen std_msgs, zodat de firmware geen eigen berichten nodig heeft:
   sub  coupler/bolt_detected  (std_msgs/Bool, best effort)  inductieve sensor, ~20 Hz, ook als
        hartslag: blijft hij hw_timeout_s weg, dan is de microcontroller weg
   pub  coupler/servo_angle    (std_msgs/Float32)  servostand in graden (0-180). Elke 0,2 s
-       herhaald (gemiste berichten, herstart van de microcontroller). Bij het opstarten niets:
-       stand onbekend, de klink mag niet vanzelf opengaan met een kar eraan.
+       herhaald (gemiste berichten, herstart van de microcontroller). Bij het opstarten van
+       deze node niets: stand onbekend, de klink mag niet vanzelf opengaan met een kar eraan.
+       De firmware zet de klink wél open (open_deg) bij het opstarten van de ESP zelf.
 
 Voor de rest van de robot:
   service  coupler/lock   (std_srvs/SetBool)  true = vergrendelen, false = ontgrendelen.

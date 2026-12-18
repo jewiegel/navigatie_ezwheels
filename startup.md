@@ -85,7 +85,8 @@ Routes horen bij één kaart. Bewaar ze samen, met **absolute paden** en **buite
 | `routes_file` | — | **verplicht**, absoluut pad |
 | `timing_file` | `share/hospital_robot_bringup/config/timing.yaml` | blokkadetijden |
 | `foxglove` | `true` | foxglove_bridge op poort 8765 |
-| `hmi` | `true` | HMI-bridge (MQTT) |
+| `hmi` | `true` | HMI-bridge (MQTT); `false` als supervisor `hmi-bridge` al draait |
+| `coupler` | `false` | kar-klink via micro-ROS, zie stap 9 |
 | `hmi_broker` | `localhost` | MQTT-broker; anders bv. `10.1.0.2` |
 | `hmi_start_route` | leeg | route voor de startknop op de HMI; leeg = knop doet niets |
 
@@ -171,12 +172,51 @@ de klink, geen positiefeedback) op een microcontroller met micro-ROS. De koppels
 in `CouplerNode` (`my_bot/coupler/`), dezelfde als in de simulatie. Staat standaard **uit**:
 zonder microcontroller zou `dock_cart` anders altijd mislukken.
 
-```bash
-ros2 launch hospital_robot_bringup robot.launch.py coupler:=true
-# micro-ROS agent, apart (repo ez-wheels-micro-ros): zoekt de ESP op de "USB"-aansluiting
-# (niet /dev/ttyUSB0: dat is de batterijmonitor) en zet ROS_LOCALHOST_ONLY=1 voor CycloneDDS
-./start_agent.sh
-```
+### Starten met klink
+
+1. **Firmware (alleen na een wijziging)**, op de host, buiten de container:
+   ```bash
+   cd ~/esp-micro-ros/ez-wheels-micro-ros && ./flash.sh
+   ```
+   `flash.sh` stopt de agent (die houdt dezelfde poort vast). Na het flashen gaat de klink open.
+2. **micro-ROS agent**, op de host, in een eigen terminal (blijft draaien, Ctrl+C stopt):
+   ```bash
+   cd ~/esp-micro-ros/ez-wheels-micro-ros && ./start_agent.sh
+   ```
+   Zoekt de ESP op de "USB"-aansluiting (niet `/dev/ttyUSB0`: dat is de batterijmonitor),
+   stopt een oude agent en zet `ROS_LOCALHOST_ONLY=1` voor CycloneDDS. Wacht op
+   `session established`.
+3. **ESP controleren**, in de container (omgeving zoals in "In het kort"):
+   ```bash
+   ros2 topic echo /esp32_counter std_msgs/msg/Int32            # telt op
+   ros2 topic echo /coupler/bolt_detected std_msgs/msg/Bool \
+     --qos-reliability best_effort                              # true bij metaal
+   ```
+   `ros2 topic list`/`info` geven bij micro-ROS-topics `Failed to parse type hash` en zijn
+   onbetrouwbaar; `echo` met het type erbij werkt wel.
+4. **Navigatie met klink**, in de container. Supervisor start zonder `coupler:=true`, dus
+   eerst stoppen:
+   ```bash
+   supervisorctl stop hospital-robot
+   ros2 launch hospital_robot_bringup robot.launch.py coupler:=true hmi:=false \
+     map:=/maps/<locatie>/map.yaml routes_file:=/maps/<locatie>/routes.yaml
+   ```
+   `hmi:=false` omdat supervisor de HMI-bridge al apart draait (`hmi-bridge`); twee bridges
+   met dezelfde MQTT-client-id gooien elkaar steeds van de broker.
+5. **Klink controleren**:
+   ```bash
+   ros2 param get /waypoint_tasks dock_cart.use_coupler          # True
+   ros2 topic echo /coupler/state --qos-durability transient_local
+   ```
+   `onbekend` tot het eerste commando: `coupler` stuurt bij zijn eigen start niets.
+
+Volgorde agent/launch maakt niet uit. Wat er dan gebeurt:
+
+- `dock_cart`: na het onderrijden `coupler/lock true`. De klink sluit pas als de sensor de
+  koppelbout 0,2 s ziet; ziet hij hem niet, of is de microcontroller weg, dan mislukt de
+  stap (en `max_retries` probeert opnieuw). Daarna vraagt de robot de operator.
+- `undock_cart`: de robot zet zich op het punt, opent de klink, vraagt de operator ("is de
+  kar los?") en rijdt pas na bevestiging (`/operator/confirm`) achteruit.
 
 Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eigen berichten):
 
@@ -185,8 +225,10 @@ Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eig
 | publiceren | `coupler/bolt_detected` | `std_msgs/Bool` (best effort) | sensor, ~20 Hz, ook als hartslag (0,5 s stil = microcontroller weg) |
 | abonneren | `coupler/servo_angle` | `std_msgs/Float32` | graden 0-180; begrenzen en als PWM naar de servo |
 
-- Geen timeout in de firmware die de klink opent: met de kar eraan moet hij dicht blijven.
-  `coupler` herhaalt het commando elke 0,2 s, ook na een herstart van de microcontroller.
+- Bij het opstarten van de ESP gaat de klink open (`openDeg` in `main.cpp`, gelijk aan
+  `open_deg`). Let op: een herstart van de ESP met de kar vast (stroom, USB) opent de klink.
+- Verder geen timeout in de firmware die de klink opent: met de kar eraan moet hij dicht
+  blijven. `coupler` herhaalt het commando elke 0,2 s, ook na een herstart van de microcontroller.
 - `open_deg` / `closed_deg` (nu 0 en 90) inmeten op de klink: parameters van `coupler` in
   `robot.launch.py`.
 - Sensor: de LJ12A3-4-Z/BX is NPN, maakt contact naar 0 V bij metaal, op 6-36 V. Niet
@@ -214,3 +256,7 @@ Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eig
 | Robot blijft "geblokkeerd" bij één waypoint | Waypoint te dicht bij een muur: `cancel_mission`, waypoint verplaatsen |
 | HMI-lampen reageren niet | `MQTT verbonden` niet in de log van de hmi_bridge: andere `hmi_broker` opgeven |
 | Foxglove verbindt niet | `foxglove:=false`, bridge niet geïnstalleerd, of verkeerd IP |
+| HMI-bridge meldt steeds opnieuw `MQTT verbonden` | Twee bridges (supervisor `hmi-bridge` + launch): starten met `hmi:=false` |
+| `dock_cart` klinkt niet / `use_coupler` is `False` | Gestart zonder `coupler:=true` (supervisor doet dat niet) |
+| `klink vergrendelen: coupler niet bereikbaar` | `coupler` draait niet: `coupler:=true` vergeten |
+| Klink: microcontroller niet bereikbaar | Agent draait niet, of ESP niet aangesloten: `./start_agent.sh`, `/esp32_counter` moet tellen |
