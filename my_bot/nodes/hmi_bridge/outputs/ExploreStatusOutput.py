@@ -28,7 +28,8 @@ class ExploreStatusOutput(MqttOutput):
     def setup(self, ctx):
         super().setup(ctx)
         self.checked, self.mapping, self.complete = None, False, False
-        self.map_dir = ctx.declare_parameter('map_dir', '/home/ezway/Navigatie_Koen/maps').value
+        self.map_dir = ctx.declare_parameter(
+            'map_dir', '/home/ezway/Navigatie_Koen_opgeschoond/maps').value
         self.run = run
         # Zelfde QoS als de explorer: transient_local, dus ook na een herstart van de bridge.
         ctx.create_subscription(
