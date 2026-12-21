@@ -229,12 +229,13 @@ Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eig
 |---|---|---|---|
 | publiceren | `coupler/bolt_detected` | `std_msgs/Bool` (best effort) | sensor, ~20 Hz, ook als hartslag (0,5 s stil = microcontroller weg) |
 | abonneren | `coupler/servo_angle` | `std_msgs/Float32` | graden 0-180; begrenzen en als PWM naar de servo |
+| publiceren | `coupler/servo_deg` | `std_msgs/Float32` (best effort) | laatst ingestelde servohoek, ~20 Hz (commando, geen meting) |
 
 - Bij het opstarten van de ESP gaat de klink open (`openDeg` in `main.cpp`, gelijk aan
   `open_deg`). Let op: een herstart van de ESP met de kar vast (stroom, USB) opent de klink.
 - Verder geen timeout in de firmware die de klink opent: met de kar eraan moet hij dicht
   blijven. `coupler` herhaalt het commando elke 0,2 s, ook na een herstart van de microcontroller.
-- `open_deg` / `closed_deg` (nu 0 en 90) inmeten op de klink: parameters van `coupler` in
+- `open_deg` / `closed_deg` (nu 90 en 0) inmeten op de klink: parameters van `coupler` in
   `robot.launch.py`.
 - Sensor: de LJ12A3-4-Z/BX is NPN, maakt contact naar 0 V bij metaal, op 6-36 V. Niet
   rechtstreeks op een 3,3 V-ingang: via een optocoupler of spanningsdeler, en in de firmware

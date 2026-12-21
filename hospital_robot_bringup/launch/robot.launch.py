@@ -161,7 +161,7 @@ def generate_launch_description():
             # Kar-klink: inductieve sensor + servo op de microcontroller (micro-ROS).
             # Uitleg en firmware-interface: CouplerNode.py. Servostanden: NAMETEN op de klink.
             package='my_bot', executable='CouplerNode.py', name='coupler', output='screen',
-            parameters=[{'open_deg': 0.0, 'closed_deg': 90.0}],
+            parameters=[{'open_deg': 90.0, 'closed_deg': 0.0}],
             condition=IfCondition(LaunchConfiguration('coupler'))),
         Node(
             package='my_bot', executable='ModeManagerNode.py', name='mode_manager', output='screen',
