@@ -18,6 +18,8 @@ Interface:
   pub  /kar/attach, /kar/detach  (std_msgs/Empty)
   pub  coupler/sim/servo_deg  (std_msgs/Float32)  gesimuleerde servostand, om mee te kijken
        (de echte servo heeft geen feedback: niet gebruiken in de logica)
+  pub  coupler/sim/markers    (visualization_msgs/MarkerArray, map, 2 Hz)  koppelbout (rood;
+       groen als de sensor hem ziet) en sensor (blauw), om mee te kijken in Foxglove/RViz
 
 Parameters: open_deg (0), closed_deg (90), s_per_60deg (0.16), latch_tol_deg (10),
 sensor_x/sensor_y (0, 0: t.o.v. base_link), bolt_x/bolt_y (0, 0: t.o.v. het kar-midden),
@@ -41,8 +43,10 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rcl_interfaces.msg import SetParametersResult
 from std_msgs.msg import Bool, Empty, Float32, String
+from visualization_msgs.msg import Marker, MarkerArray
 
 from coupler import SimHardware, SimHardwareConfig
+from coupler.SimHardware import _point
 
 RATE_HZ = 20.0
 RESEND_S = 1.0
@@ -90,6 +94,8 @@ class SimCouplerHardwareNode(Node):
         self.create_subscription(String, '/kar/state', self._on_state, 10)
         self._dt = 1.0 / RATE_HZ
         self.create_timer(self._dt, self._tick)
+        self._markers = self.create_publisher(MarkerArray, 'coupler/sim/markers', 1)
+        self.create_timer(0.5, self._show)
 
     def _on_params(self, params):
         for p in params:
@@ -121,6 +127,28 @@ class SimCouplerHardwareNode(Node):
             self._bolt_pub.publish(Bool(data=sensor))
         self._angle_pub.publish(Float32(data=float(self._hw.angle)))
         self._sync(wanted)
+
+    def _show(self):
+        """Bout en sensor in map (Gazebo-wereld = map in de simulatie). De bout iets groter
+        dan echt (detect_radius), anders is hij niet te zien."""
+        if self._robot is None or self._cart is None:
+            return
+        cfg = self._hw.cfg
+        found = bool(self._bolt)
+        items = [('bout', _point(self._cart, cfg.bolt_xy), 0.32, max(0.02, 2 * cfg.detect_radius),
+                  (0.1, 0.9, 0.1) if found else (0.9, 0.1, 0.1)),
+                 ('sensor', _point(self._robot, cfg.sensor_xy), 0.30, 0.012, (0.1, 0.3, 1.0))]
+        out = MarkerArray()
+        for i, (ns, (x, y), z, size, (r, g, b)) in enumerate(items):
+            m = Marker(ns=ns, id=i, type=Marker.SPHERE, action=Marker.ADD)
+            m.header.frame_id = 'map'
+            m.header.stamp = self.get_clock().now().to_msg()
+            m.pose.position.x, m.pose.position.y, m.pose.position.z = x, y, z
+            m.pose.orientation.w = 1.0
+            m.scale.x = m.scale.y = m.scale.z = size
+            m.color.r, m.color.g, m.color.b, m.color.a = r, g, b, 1.0
+            out.markers.append(m)
+        self._markers.publish(out)
 
     def _sync(self, wanted):
         """Gazebo bijsturen tot de koppeling gelijk is aan de klink. Zolang de stand onbekend is

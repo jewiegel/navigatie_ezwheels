@@ -213,12 +213,15 @@ rijden: `coupler:=false`.
 Volgorde agent/launch maakt niet uit. Wat er dan gebeurt:
 
 - `dock_cart`: begint altijd met de klink open. Na het onderrijden zoekt hij de koppelbout,
-  en stopt zodra de sensor hem ziet. Nooit verder dan de inrijdiepte: daar tikt de robot het
-  koppelstuk al aan. Eerst in zijn eigen baan (kruipend tot 5 cm terug), dan in stapjes van
-  1 cm opzij tot 3 cm: eerst de kant naar de as van de kar toe (op de as: rechts), stap voor
-  stap naar buiten, dan de andere kant. Per stap: achteruit tot 40 cm voor de verwachte plek,
-  intussen naar de nieuwe baan sturen, en vooruit; de laatste 5 cm kruipend.
-  Banen waar de lidar een wiel ziet slaat hij over. Met klink bepaalt de bout de plek (geen
+  en stopt zodra de sensor hem ziet: overal waar de sensor onder de kar kan komen, van de
+  rand van de kar (`dock_cart.sensor_x`: waar de sensor op de robot zit, `SENSOR_X` in
+  `robot.launch.py`, NAMETEN) tot de inrijdiepte. Nooit verder: daar tikt de robot het
+  koppelstuk al aan. Per baan veegt hij vooruit met 5 cm/s en stopt bij het eerste signaal;
+  schoot hij erover, dan kruipt hij terug. Eerst zijn eigen baan, dan in stapjes van 1 cm
+  opzij (eerst de kant naar de as van de kar toe): achteruit tot de rand van de kar, intussen
+  naar de nieuwe baan sturen, en weer vooruit vegen. Alleen banen waar de robot volgens de
+  lidar tussen de wielen past (hooguit 8 cm opzij). Bij het koppelen meldt hij waar de kar
+  echt zit (`cart/center`): voetafdruk en wielfilter volgen dat. Met klink bepaalt de bout de plek (geen
   check op x/y, wel op de hoek). Dan `coupler/lock true` (sluit pas als de bout
   0,2 s stabiel is). Bout niet gevonden of microcontroller weg: de stap mislukt en
   `max_retries` probeert opnieuw; pas daarna `WAITING_OPERATOR`. Geen operatorvraag: de sensor

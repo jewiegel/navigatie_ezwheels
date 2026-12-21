@@ -39,6 +39,13 @@ CART_POSE = (6.0, 6.6, 0.0)   # vaste plek van de kar (map = Gazebo-wereld), in 
 # with_cart: kar-midden t.o.v. base_link; de robot steekt voor de kar uit, als in het echt.
 # Moet gelijk zijn aan SIM_CART_CENTER_X in models/rolcontainer/maak_model.py (meerijdende_kar.xacro).
 SIM_CART_CENTER_X = -0.30
+# Losse kar: gedockt staat base_link zoveel voorbij het kar-midden; de robot steekt dan aan de
+# achterkant (koppelstuk) uit de kar, zoals de echte robot (robot.launch.py DRIVE_IN_EXTRA).
+SIM_DRIVE_IN_EXTRA = 0.30
+# Inductieve sensor t.o.v. base_link: voor en iets links, zoals op de echte robot. Gedockt staat
+# hij boven kar-x 0.35: de achterrand. Standaardbout (maak_model.py BOLT_X/Y): (0.30, 0.08).
+SIM_SENSOR = (0.05, 0.08)
+CART_WIDTH = {'false': 0.845, 'true': 0.95}   # breed_kar: models/rolcontainer/model_breed.sdf
 
 
 def _cart(context):
@@ -51,8 +58,10 @@ def _cart(context):
     microcontroller met sensor en servo en koppelt de kar in Gazebo (DetachableJoint) als de
     klink dichtgaat om de koppelbout."""
     with_cart = context.launch_configurations['with_cart'].lower() == 'true'
-    # Losse kar (kar_docken): gedockt op drive_in_extra 0, dus kar-midden op base_link.
-    center = {'cart_center_x': SIM_CART_CENTER_X if with_cart else 0.0}
+    wide = context.launch_configurations['breed_kar'].lower()
+    # Losse kar (kar_docken): tot dock_cart de gemeten plek meldt (cart/center).
+    center = {'cart_center_x': SIM_CART_CENTER_X if with_cart else -SIM_DRIVE_IN_EXTRA,
+              'cart_width': CART_WIDTH[wide]}
     cart_mode = [
         Node(
             package='my_bot', executable='ModeManagerNode.py', name='mode_manager',
@@ -75,7 +84,8 @@ def _cart(context):
             arguments=['-name', 'kar', '-x', str(CART_POSE[0]), '-y', str(CART_POSE[1]),
                        '-Y', str(CART_POSE[2]), '-file',
                        os.path.join(get_package_share_directory('my_bot'), 'models',
-                                    'rolcontainer', 'model.sdf')]),
+                                    'rolcontainer',
+                                    'model_breed.sdf' if wide == 'true' else 'model.sdf')]),
         Node(
             package='ros_gz_bridge', executable='parameter_bridge', name='kar_bridge',
             output='log', arguments=[
@@ -91,7 +101,15 @@ def _cart(context):
             output='screen', parameters=[{'use_sim_time': True}]),
         Node(
             package='my_bot', executable='SimCouplerHardwareNode.py', name='sim_coupler_hardware',
-            output='screen', parameters=[{'use_sim_time': True}]),
+            output='screen', parameters=[{
+                'use_sim_time': True,
+                # Koppelbout t.o.v. het kar-midden (x = rijrichting van de gedockte robot, y links).
+                # Verder dan SIM_DRIVE_IN_EXTRA + SIM_SENSOR x (0.35) komt de sensor niet.
+                'sensor_x': SIM_SENSOR[0], 'sensor_y': SIM_SENSOR[1],
+                'bolt_x': float(context.launch_configurations['bolt_x']),
+                'bolt_y': float(context.launch_configurations['bolt_y']),
+                'detect_radius': 0.006,   # LJ12A3-4: 12 mm breed, ziet de bout maar een paar mm
+            }]),
     ]
 
 
@@ -147,6 +165,16 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'foxglove', default_value='true', description='Start foxglove_bridge on port 8765'),
         DeclareLaunchArgument(
+            'bolt_x', default_value='0.30',
+            description='Koppelbout t.o.v. het kar-midden in de rijrichting (m): standaard achterin '
+                        'naast het koppelstuk (als in Gazebo); de sensor komt tot 0.35'),
+        DeclareLaunchArgument(
+            'bolt_y', default_value='0.08',
+            description='Koppelbout opzij, + = links (m): standaard op de lijn van de sensor'),
+        DeclareLaunchArgument(
+            'breed_kar', default_value='false',
+            description='true: testkar 0.95 m breed (meer ruimte opzij: meer zoeken naar de bout)'),
+        DeclareLaunchArgument(
             'with_cart', default_value='false',
             description='true: robot start met de kar al gekoppeld (rijden met kar testen)'),
 
@@ -192,6 +220,10 @@ def generate_launch_description():
                     # with_cart: kar zit vast in het robotmodel, er is geen klink
                     'dock_cart.use_coupler': PythonExpression(
                         ["'", LaunchConfiguration('with_cart'), "'.lower() != 'true'"]),
+                    'dock_cart.sensor_x': SIM_SENSOR[0],
+                    'dock_cart.drive_in_extra': SIM_DRIVE_IN_EXTRA,
+                    'dock_cart.cart_width': PythonExpression(
+                        [str(CART_WIDTH), "['", LaunchConfiguration('breed_kar'), "'.lower()]"]),
                 }]),
             # Standaardmaten = de gesimuleerde kar en robot (drive_in_extra 0).
             OpaqueFunction(function=_cart),

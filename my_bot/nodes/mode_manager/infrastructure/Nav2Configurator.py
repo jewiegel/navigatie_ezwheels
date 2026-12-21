@@ -66,6 +66,13 @@ class Nav2Configurator(NavConfigurator):
             self._clear_timer = self._node.create_timer(0.5, self._clear_cart_marks)
         return Result.ok(f'inflation volgt zodra {", ".join(waiting)} er is' if waiting else '')
 
+    def set_cart_footprint(self, cart_footprint: list[tuple[float, float]]):
+        """Kar zit anders onder de robot (dock_cart: cart/center); in kar-modus meteen sturen."""
+        self._cart_polygon = _polygon(cart_footprint)
+        if self._profile is not None and self._profile.footprint == FootprintType.CART:
+            for costmap, pub in self._footprint_pubs.items():
+                pub.publish(self._footprint(costmap))
+
     def _footprint(self, costmap: str) -> Polygon:
         if self._profile.footprint == FootprintType.CART:
             return self._cart_polygon

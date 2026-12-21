@@ -14,6 +14,8 @@ dock_cart kijkt zelf naar de ongefilterde scan: die moet de wielen juist zien.
 Interface:
   sub      /laser_1/scan_filtered    (sensor_msgs/LaserScan)  ruwe lidar
   sub      cart/attached             (std_msgs/Bool, transient_local)  van ModeManagerNode
+  sub      cart/center               (geometry_msgs/Point, transient_local)  van dock_cart:
+                                     gemeten kar-midden t.o.v. base_link; vervangt cart_center_x/y
   pub      /laser_1/scan_nav         (sensor_msgs/LaserScan)  voor AMCL en de costmaps
 
 Parameters (base_link, meter; standaard de kar uit de simulatie):
@@ -23,9 +25,11 @@ Parameters (base_link, meter; standaard de kar uit de simulatie):
   margin                   zover steken gedraaide zwenkwielen buiten de kar uit  (0.13)
   fov_deg                  kijkhoek van de scan voor Nav2, graden          (360 = niet knippen)
 """
+import dataclasses
 import math
 
 import rclpy
+from geometry_msgs.msg import Point
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -59,6 +63,11 @@ class CartModeNode(Node):
                                  qos_profile_sensor_data)
         self.create_subscription(
             Bool, 'cart/attached', self._on_attached,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.create_subscription(
+            Point, 'cart/center',
+            lambda m: setattr(self, '_cart', dataclasses.replace(
+                self._cart, center_x=m.x, center_y=m.y)),
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
 
     def _on_attached(self, msg: Bool):

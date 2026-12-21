@@ -273,32 +273,30 @@ class TestRegelaar(unittest.TestCase):
             self.assertLess(abs(pose[0]), 0.005, start)
             self.assertLess(worst, 0.35, start)   # hooguit MAX_COURSE + overshoot, geen kwartslag
 
-    def test_boutbanen_in_stapjes_eerst_naar_de_as_toe(self):
+    def test_boutbanen_dichtstbij_eerst_naar_de_as_toe(self):
         cm = lambda y0: [round(100 * y) for y in bolt_lanes(y0, 0.01, 0.03)]  # noqa: E731
-        self.assertEqual(cm(0.0), [-1, -2, -3, 1, 2, 3])        # op de as: eerst rechts
-        # +6 mm (links): eerst rechts; +1 cm ligt binnen 5 mm van waar hij al zocht
-        self.assertEqual(cm(0.006), [0, -1, -2, -3, 2, 3])
-        self.assertEqual(cm(-0.006), [0, 1, 2, 3, -2, -3])     # rechts: eerst links
+        self.assertEqual(cm(0.0), [-1, 1, -2, 2, -3, 3])        # op de as: eerst rechts
+        # +6 mm (links): +1 cm ligt binnen 5 mm van waar hij al zocht; daarna dichtstbij
+        self.assertEqual(cm(0.006), [0, 2, -1, 3, -2, -3])
+        self.assertEqual(cm(-0.006), [0, -2, 1, -3, 2, 3])
 
     def test_bout_zoeken_baan_wisselen(self):
-        """Als DockCarTask._find_bolt: per baan BOLT_LANE_BACK_M (0,4) achteruit en vooruit
-        langs de nieuwe baan, dan het zoekvenster (end_x -5 cm tot end_x) kruipend. In het venster
-        hooguit 6 mm naast de baan en binnen FINAL_TOL_TH (1,5 graden), nooit verder dan
-        3,5 cm opzij (ruimte tussen de wielen van de kar)."""
-        end_x, pose, worst = 0.0, (0.0, 0.004, 0.0), 0.0
-        for lane in bolt_lanes(pose[1], 0.01, 0.03):
+        """Als DockCarTask._find_bolt: per baan achteruit naar start_x (sensor boven de rand van
+        de kar), dan vegend (BOLT_SWEEP_V) naar end_x. In het laatste stuk (25 cm, waar de bout
+        achterin zit) hooguit 6 mm naast de baan en binnen FINAL_TOL_TH (1,5 graden)."""
+        end_x, start_x, pose = 0.43, -0.27, (0.43, 0.002, 0.0)
+        for lane in bolt_lanes(pose[1], 0.01, 0.08):
             rel = lambda p: (p[0], p[1] - lane, p[2])  # noqa: E731
-            for stop_x, v in ((end_x - 0.4, 0.08), (end_x - 0.05, 0.08), (end_x, 0.02)):
+            for stop_x, v in ((start_x, 0.08), (end_x, 0.05)):
                 for _ in range(9000):
                     out = axis_cmd(rel(pose), stop_x, v_max=v)
                     if out is None:
                         break
                     pose = drive(pose, *out)
-                    worst = max(worst, abs(pose[1]))
-                    if v == 0.02:   # in het zoekvenster
+                    if v == 0.05 and pose[0] > end_x - 0.25:
                         self.assertLess(abs(pose[1] - lane), 0.006, lane)
                         self.assertLess(abs(pose[2]), math.radians(1.5), lane)
-        self.assertLess(worst, 0.035)
+            self.assertAlmostEqual(pose[0], end_x, delta=0.01)
 
     def test_rijlijn_achteruit_als_dat_minder_draaien_is(self):
         self.assertAlmostEqual(drive_heading((0, 0, 0), (1, 0)), 0.0)

@@ -14,6 +14,8 @@ Interface:
   service  cart/set_attached  (std_srvs/SetBool)  kar gekoppeld of niet, en de bijbehorende modus
   pub      mode               (std_msgs/String, transient_local)  huidige modus
   pub      cart/attached      (std_msgs/Bool, transient_local)  zie Ros2CartMonitor
+  sub      cart/center        (geometry_msgs/Point, transient_local)  van dock_cart: gemeten
+                              kar-midden t.o.v. base_link; vervangt cart_center_x/y
   verder   selectors, footprints en costmap-clients: zie Nav2Configurator;
            lifecycle-clients: zie LifecycleLocalizationSwitcher
 
@@ -28,12 +30,14 @@ Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   attached                 beginstand: True = start met de kar al gekoppeld    (False)
   default_mode             overschrijft default_mode uit modes_file, bv. exploratie ('' = file)
 """
+import dataclasses
 import os
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
+from geometry_msgs.msg import Point
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
@@ -62,18 +66,23 @@ class ModeManagerNode(Node):
                             param('cart_center_x', 0.0), param('footprint_margin', 0.13),
                             center_y=param('cart_center_y', 0.0))
         robot_radius = param('robot_radius', 0.22)
+        self._cart_geometry, self._robot_radius = cart, robot_radius
         default_mode = param('default_mode', '') or config.default_mode
 
         self._cart = Ros2CartMonitor(self)
+        self._nav = Nav2Configurator(self, cart.footprint(robot_radius))
         self._manager = ModeManager(
             config.profiles, default_mode, config.cart_mode,
             preconditions=[CartCoupled(self._cart)],
-            nav=Nav2Configurator(self, cart.footprint(robot_radius)),
+            nav=self._nav,
             localization=LifecycleLocalizationSwitcher(self, config.localization_nodes))
         self._mode_pub = self.create_publisher(
             String, 'mode', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_service(SetMode, 'set_mode', self._on_set_mode)
         self.create_service(SetBool, 'cart/set_attached', self._on_set_attached)
+        self.create_subscription(
+            Point, 'cart/center', self._on_cart_center,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
 
         attached = param('attached', False)
         self._cart.set_coupled(attached)
@@ -83,6 +92,12 @@ class ModeManagerNode(Node):
         result = self._report(self._manager.request(req.mode))
         res.success, res.message = result.success, result.message
         return res
+
+    def _on_cart_center(self, msg: Point):
+        self._cart_geometry = dataclasses.replace(
+            self._cart_geometry, center_x=msg.x, center_y=msg.y)
+        self._nav.set_cart_footprint(self._cart_geometry.footprint(self._robot_radius))
+        self.get_logger().info(f'Kar-midden t.o.v. base_link: x={msg.x:+.3f}, y={msg.y:+.3f} m')
 
     def _on_set_attached(self, req, res):
         self._cart.set_coupled(req.data)

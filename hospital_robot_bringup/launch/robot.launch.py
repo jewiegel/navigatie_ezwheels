@@ -44,6 +44,7 @@ CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
 CART_WIDTH = 0.860      # buitenmaat kar dwars
 DRIVE_IN_EXTRA = 0.35   # gedockt: base_link zoveel voorbij het kar-midden
 DOCK_OFFSET_Y = 0.0     # gedockt: base_link zoveel links (+) / rechts (-) van de kar-as
+SENSOR_X = 0.0          # inductieve sensor t.o.v. base_link, + = vooruit. NAMETEN op de robot
 
 
 def _include(package, launch_file, arguments):
@@ -156,6 +157,7 @@ def generate_launch_description():
                 'dock_cart.robot_half_width': 0.275,  # halve breedte robot (buitenkant wielen)
                 'dock_cart.drive_in_extra': DRIVE_IN_EXTRA,
                 'dock_cart.dock_offset_y': DOCK_OFFSET_Y,
+                'dock_cart.sensor_x': SENSOR_X,   # koppelbout zoeken: waar de sensor onder de kar komt
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
                 'dock_cart.use_coupler': LaunchConfiguration('coupler'),
             }]),

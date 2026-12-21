@@ -11,7 +11,9 @@ Interface:
           de collision_monitor zou de kar-wielen als obstakel zien)
           pub docking/active (std_msgs/Bool, transient_local): True tijdens het koppelen
           client coupler/lock (std_srvs/SetBool, CouplerNode): klink vergrendelen na het inrijden
-          sub coupler/bolt_detected (std_msgs/Bool): undock_cart controleert dat de bout loskomt
+          sub coupler/bolt_detected (std_msgs/Bool): bout zoeken; undock_cart: bout moet loskomen
+          pub cart/center (geometry_msgs/Point, transient_local): gemeten kar-midden t.o.v.
+              base_link bij het koppelen (mode_manager en cart_mode volgen dit)
           client cart/set_attached (std_srvs/SetBool, ModeManagerNode): True na gelukt docken
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
@@ -34,6 +36,7 @@ Parameters (dock_cart.*, standaard de echte kar, die ook in de simulatie staat):
   retry_view          herhaling na "kar niet gevonden": kijkplek op de as, zover voor het
                       verwachte kar-midden (+0.5 m per volgende herhaling)     (1.5)
   use_coupler         klink vergrendelen/openen via coupler/lock; false = geen klink (True)
+  sensor_x            inductieve sensor t.o.v. base_link, + = vooruit: koppelbout zoeken (0.0)
 """
 import json
 

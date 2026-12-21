@@ -2,6 +2,8 @@
 
 Gebruik (na het aanpassen van maten of kleuren):  python3 maak_model.py > model.sdf
 Andere stand van de zwenkwielen (graden, kar-frame):  python3 maak_model.py 0 0 0 0 > ...
+Bredere testkar (sim.launch.py breed_kar:=true, meer zoeken naar de koppelbout):
+  python3 maak_model.py --breed > model_breed.sdf
 Meerijdende kar (sim.launch.py with_cart:=true; alleen visuals, vast aan de robot):
   python3 maak_model.py --xacro > ../../description/meerijdende_kar.xacro
 """
@@ -19,6 +21,8 @@ LEG_R = 0.02                      # poot van draaiplaat naar bodem
 H = PLATE_Z1 + 1.50               # totale hoogte; gaashekken: aanname, niet gemeten
 WHEEL_R, WHEEL_W = 0.11, 0.03     # wiel: diameter 22 cm, 3 cm dik
 CASTOR_X, CASTOR_Y = 0.31, 0.35   # draai-assen: halve afstand in de lengte en dwars
+if '--breed' in sys.argv:   # testkar, sim.launch breed_kar:=true: breder, wielen mee naar buiten
+    W, CASTOR_Y = 0.95, CASTOR_Y + (0.95 - W) / 2
 TRAIL = 0.03                      # naloop: wielmidden zoveel achter de draai-as
 # Ijzeren beugel aan beide kanten van het wiel: een boog over het wiel heen. Op lidarhoogte
 # (~16,5 cm) zitten alleen de uiteinden. Het ijzer weerkaatst slecht: in de echte scans geeft
@@ -137,10 +141,12 @@ for y in (y0, y1):                              # zijkanten
     for z in (0.5, 1.45):                       # witte scharnierclips
         box(0.04, 0.035, 0.05, x0 + 0.01, y, z, WHITE)
 
-# Koppelbout: midden onder de bodem. De robot vergrendelt hem met de klink na dock_cart; een
-# inductieve sensor op de robot ziet hem (simulatie: SimCouplerHardwareNode). Alleen visual.
+# Koppelbout: achterin onder de bodem, naast het koppelstuk (x = kant waar de robot heen rijdt).
+# De robot vergrendelt hem met de klink na dock_cart; een inductieve sensor op de robot ziet hem
+# (simulatie: SimCouplerHardwareNode, plek: sim.launch.py bolt_x/bolt_y, standaard deze). Visual.
 BOLT_R, BOLT_L = 0.012, 0.04
-rod(BOLT_R, BOLT_L, 0, 0, PLATE_Z0 - BOLT_L / 2, 'z', GREY)
+BOLT_X, BOLT_Y = 0.30, 0.08
+rod(BOLT_R, BOLT_L, BOLT_X, BOLT_Y, PLATE_Z0 - BOLT_L / 2, 'z', GREY)
 
 mass, ixx = 35.0, 35.0 * (W ** 2 + H ** 2) / 12
 body = '\n'.join(out)
@@ -172,7 +178,7 @@ sys.stdout.write(f'''<?xml version="1.0"?>
      0.22 m met ijzeren beugel, draai-assen 0.62 x 0.70 m; bodem op poten met 0.33 m vrije
      hoogte, zodat de robot eronder past.
      Open voorkant langs +x. Wielen zonder wrijving: de robot neemt de kar mee na dock_cart.
-     Koppelbout midden onder de bodem.
+     Koppelbout achterin onder de bodem, naast het koppelstuk.
      Gegenereerd uit basisvormen; oorsprong midden op de vloer. -->
 <sdf version="1.9">
   <model name="rolcontainer">

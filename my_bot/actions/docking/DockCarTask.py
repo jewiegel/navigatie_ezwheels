@@ -47,14 +47,14 @@ STEEK_M = 0.5
 STEEK_MAX_Y = 0.10   # verder opzij: eerst recht naar het punt rijden
 RELEASE_CHECK_M = 0.10    # undock: zo ver achteruit moet de koppelbout uit de sensor zijn
 COUPLER_TIMEOUT_S = 8.0   # coupler/lock antwoordt na de reistijd van de klink (~0,5 s)
-# Koppelbout zoeken na het inrijden, kruipend: tot zo ver terug. Niet verder vooruit dan de
-# inrijdiepte: daar tikt de robot het koppelstuk al aan.
-BOLT_SEARCH_M, BOLT_SEARCH_V = 0.05, 0.02
+# Koppelbout zoeken (_find_bolt): vegen met BOLT_SWEEP_V, erover heen geschoten: kruipend
+# (BOLT_SEARCH_V) tot BOLT_HOME_M terug. Niet verder vooruit dan de inrijdiepte: daar tikt de
+# robot het koppelstuk al aan.
+BOLT_SWEEP_V, BOLT_SEARCH_V, BOLT_HOME_M = 0.05, 0.02, 0.03
 BOLT_STABLE_S = 0.3       # CouplerNode sluit pas als de bout 0,2 s stabiel gezien is
-# Bout niet in de eigen baan: banen ernaast, BOLT_LANE_STEP uit elkaar tot BOLT_LANE_MAX van de
-# as. Sensor ~12 mm breed. Opzij komen = BOLT_LANE_BACK_M achteruit en weer vooruit langs de
-# nieuwe baan (diff-drive): 0,4 m geeft na 6 cm opzij nog ~5 mm fout.
-BOLT_LANE_STEP, BOLT_LANE_MAX, BOLT_LANE_BACK_M = 0.01, 0.03, 0.40
+# Banen opzij, BOLT_LANE_STEP uit elkaar (sensor ~12 mm breed) tot hooguit BOLT_LANE_MAX; banen
+# waar de robot niet tussen de wielen past (lidar) vallen af.
+BOLT_LANE_STEP, BOLT_LANE_MAX = 0.01, 0.08
 
 
 class _Abort(Exception):
@@ -126,6 +126,8 @@ class DockCarTask(WaypointTaskServerBase):
         self._extra = param('drive_in_extra', 0.0)
         # base_link gedockt zoveel links (+) / rechts (-) van de kar-as (bout uit het midden)
         self._offset_y = param('dock_offset_y', 0.0)
+        # Inductieve sensor t.o.v. base_link in de rijrichting: waar de bout gezocht wordt.
+        self._sensor_x = param('sensor_x', 0.0)
         # Na het koppelen nog zoveel recht vooruit (kar vast tegen de koppeling trekken).
         self._couple_forward = param('couple_forward', 0.05)
         # Zo ver mag de kar van de opgegeven plek staan (AMCL-fout + fout in de route).
@@ -147,9 +149,13 @@ class DockCarTask(WaypointTaskServerBase):
                                                 callback_group=callback_group)
         self._coupler = node.create_client(SetBool, 'coupler/lock', callback_group=callback_group)
         self._bolt = False
-        node.create_subscription(Bool, 'coupler/bolt_detected',
-                                 lambda m: setattr(self, '_bolt', m.data), qos_profile_sensor_data,
-                                 callback_group=callback_group)
+        self._bolt_seen = False   # sinds _sweep begon (vangt een kort pulsje)
+        node.create_subscription(Bool, 'coupler/bolt_detected', self._on_bolt,
+                                 qos_profile_sensor_data, callback_group=callback_group)
+        # Gemeten kar-midden t.o.v. base_link bij het koppelen: de bout bepaalt waar de robot onder
+        # de kar staat; mode_manager (voetafdruk) en cart_mode (wielfilter) volgen dit.
+        self._center_pub = node.create_publisher(
+            Point, 'cart/center', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         node.create_subscription(LaserScan, '/laser_1/scan_filtered', self._on_scan, 10,
                                  callback_group=callback_group)
         self._attached = False
@@ -237,10 +243,11 @@ class DockCarTask(WaypointTaskServerBase):
             feedback('onder de kar rijden')
             self._entry = self._axle()
             end_x = self._axle_x + self._extra
-            self._run(lambda: axis_cmd(self._rel(self._axle()), end_x))
-            self._run(lambda: self._rotate_cmd())
             if self._use_coupler:
-                self._find_bolt(end_x, feedback)
+                self._find_bolt(end_x, feedback)   # rijdt zelf in, vegend over de kar
+            else:
+                self._run(lambda: axis_cmd(self._rel(self._axle()), end_x))
+            self._run(lambda: self._rotate_cmd())
             x, y, th = self._rel(self._base())
             x -= self._extra
             message = (f'gedockt: afwijking x={1000 * x:+.1f} mm, y={1000 * y:+.1f} mm, '
@@ -251,6 +258,9 @@ class DockCarTask(WaypointTaskServerBase):
             if self._use_coupler:
                 feedback('klink vergrendelen')
                 self._lock_coupler(True)
+            cart_center = compose(self._cart, (0.0, -self._offset_y, 0.0))   # rijlijn -> kar-as
+            cx, cy, _ = compose(inverse(self._base()), cart_center)
+            self._center_pub.publish(Point(x=cx, y=cy))
             self._set_cart(True)
             self._log.info(message)
             if self._couple_forward > 0.0:
@@ -455,15 +465,16 @@ class DockCarTask(WaypointTaskServerBase):
         self._run(lambda: self._rotate_cmd())
 
     def _find_bolt(self, end_x, feedback):
-        """Koppelbout zoeken met de inductieve sensor, tussen end_x - BOLT_SEARCH_M en end_x
-        (frame self._cart; verder dan end_x niet: daar tikt de robot het koppelstuk aan);
-        stoppen zodra de sensor hem ziet. Eerst in de eigen baan kruipend terug (net gereden,
-        dus vrij). Dan in stapjes opzij (bolt_lanes: eerst de ene kant, dan de andere; alleen
-        waar de lidar onder de kar ruimte zag): achteruit tot BOLT_LANE_BACK_M voor end_x en
-        intussen naar de nieuwe baan sturen, vooruit, en het stuk kruipend tot end_x afzoeken.
+        """Koppelbout zoeken met de inductieve sensor, overal waar de sensor onder de kar kan
+        komen: van start_x (sensor boven de rand van de kar) tot de inrijdiepte end_x (frame
+        self._cart; verder niet: daar tikt de robot het koppelstuk aan). Per baan vooruit vegen
+        (_sweep). Eerst de eigen baan, dan banen opzij in stapjes (bolt_lanes: eerst de kant naar
+        de as toe; alleen waar de lidar onder de kar ruimte zag voor de robot): achteruit naar
+        start_x en intussen naar de nieuwe baan sturen, dan weer vooruit vegen.
         Niet gevonden: mislukt (max_retries probeert opnieuw)."""
-        time.sleep(SETTLE_S)   # verse sensorberichten na het stoppen
         cart = self._cart
+        start_x = min(end_x, -self._cart_half[0] + self._axle_x - self._sensor_x)
+        self._run(lambda: axis_cmd(self._rel(self._axle()), start_x))
         y0 = self._rel(self._axle())[1]
         lanes = [None]   # None: de eigen baan
         for lane in bolt_lanes(y0, BOLT_LANE_STEP, BOLT_LANE_MAX):
@@ -471,33 +482,48 @@ class DockCarTask(WaypointTaskServerBase):
                                       self._cart_half[0] + self._extra, self._half_width)
             if len(blocking) < LANE_BLOCK_POINTS:
                 lanes.append(lane)
-            else:
-                self._log.info(f'koppelbout zoeken: baan {100 * lane:+.0f} cm overgeslagen '
-                               '(wiel of iets anders in de weg)')
+        self._log.info('koppelbout zoeken: banen opzij die passen (cm): '
+                       + (', '.join(f'{100 * y:+.0f}' for y in lanes[1:]) or 'geen'))
         try:
             for lane in lanes:
                 if lane is None:
-                    stop_x = end_x - BOLT_SEARCH_M
                     feedback('koppelbout zoeken in de eigen baan')
                 else:
                     feedback(f'koppelbout zoeken {100 * lane:+.0f} cm opzij')
                     self._cart = compose(cart, (0.0, lane, 0.0))
-                    for x in (end_x - BOLT_LANE_BACK_M, end_x - BOLT_SEARCH_M):
-                        self._run(lambda: axis_cmd(self._rel(self._axle()), x))
-                    stop_x = end_x
-                self._run(lambda: None if self._bolt else axis_cmd(
-                    self._rel(self._axle()), stop_x, v_max=BOLT_SEARCH_V))
-                if self._bolt:
+                    self._run(lambda: axis_cmd(self._rel(self._axle()), start_x))
+                if self._sweep(end_x):
                     break
         finally:
             self._cart = cart
         if not self._bolt:
-            raise _Abort(f'koppelbout niet gevonden (sensor) tot {100 * BOLT_SEARCH_M:.0f} cm voor '
-                         f'de verwachte plek en {100 * BOLT_LANE_MAX:.0f} cm opzij')
+            raise _Abort(f'koppelbout niet gevonden (sensor) tussen {100 * (end_x - start_x):.0f} '
+                         f'cm voor de inrijdiepte en de inrijdiepte, tot {100 * BOLT_LANE_MAX:.0f} '
+                         'cm opzij (voor zover de robot daar tussen de wielen past)')
         time.sleep(BOLT_STABLE_S)
         x, y, _ = self._rel(self._axle())
         self._log.info(f'koppelbout gevonden op {100 * (x - end_x):+.1f} cm voor/achter en '
-                       f'{100 * y:+.1f} cm opzij van de verwachte plek')
+                       f'{100 * y:+.1f} cm opzij van de inrijdiepte op de rijlijn')
+
+    def _sweep(self, stop_x):
+        """Vooruit naar stop_x (BOLT_SWEEP_V) en stoppen zodra de sensor de bout ziet, ook een
+        kort pulsje (_bolt_seen). Erover heen geschoten: kruipend terug tot hij hem weer ziet,
+        hooguit BOLT_HOME_M. Geeft True als de sensor de bout nu ziet."""
+        self._bolt_seen = False
+        self._run(lambda: None if self._bolt_seen else axis_cmd(
+            self._rel(self._axle()), stop_x, v_max=BOLT_SWEEP_V))
+        if not self._bolt_seen:
+            return False
+        time.sleep(SETTLE_S)   # verse sensorberichten na het stoppen
+        if not self._bolt:
+            back = self._rel(self._axle())[0] - BOLT_HOME_M
+            self._run(lambda: None if self._bolt else axis_cmd(
+                self._rel(self._axle()), back, v_max=BOLT_SEARCH_V))
+        return self._bolt
+
+    def _on_bolt(self, msg):
+        self._bolt = msg.data
+        self._bolt_seen = self._bolt_seen or msg.data
 
     def _drive_out_cmd(self, stop_x, start_x):
         """Achteruit naar stop_x (frame self._cart); na RELEASE_CHECK_M (vanaf start_x) moet de
