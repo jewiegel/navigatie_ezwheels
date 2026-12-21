@@ -48,4 +48,5 @@ class StopMappingInput(MqttInput):
     def on_message(self, payload):
         if pressed(payload):
             self.ctx.get_logger().info('HMI: mapping stoppen')
+            self.ctx.mapping_stop_requested = True    # ExploreStatusOutput: gestopt, niet gecrasht
             self.run(STOP_MAPPING)
