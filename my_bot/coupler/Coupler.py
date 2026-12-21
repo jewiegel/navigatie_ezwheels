@@ -10,7 +10,8 @@ Stappen:
                  gezien in een sensorbericht van na de reistijd -> VERGRENDELD. Bout weg tijdens het sluiten: klink weer open, mislukt.
   ontgrendelen:  servo open -> reistijd wachten -> OPEN. (De bout blijft gezien tot de robot
                  onder de kar uit rijdt; dat controleert de undock-actie.)
-  vergrendeld:   bout langer dan bolt_stable_s weg = de kar is los geraakt -> FOUT.
+  vergrendeld:   bout langer dan bolt_lost_s weg = de kar is los geraakt -> FOUT (CouplerNode
+                 meldt de kar dan los: cart/set_attached false).
   hardware:      geen sensorbericht in hw_timeout_s = microcontroller weg: niet koppelen of
                  ontkoppelen; was hij bezig, dan FOUT.
 
@@ -38,6 +39,7 @@ class CouplerConfig:
     travel_margin: float = 1.5     # reistijd x dit (belasting, spanning)
     bolt_stable_s: float = 0.2     # bout zo lang onafgebroken gezien voor het sluiten
     hw_timeout_s: float = 0.5      # zo lang geen sensorbericht = hardware weg
+    bolt_lost_s: float = 5.0       # vergrendeld en de bout zo lang weg = kar los (hobbels: kort weg)
 
     def travel_s(self, from_deg, to_deg):
         return abs(to_deg - from_deg) / 60.0 * self.s_per_60deg * self.travel_margin
@@ -137,7 +139,7 @@ class Coupler:
                 return 'klink open'
             return self._finish(CouplerState.OPEN, True, 'klink open')
         elif (self.state is CouplerState.VERGRENDELD and self._bolt_lost_since is not None
-              and now - self._bolt_lost_since >= self.cfg.bolt_stable_s):
+              and now - self._bolt_lost_since >= self.cfg.bolt_lost_s):
             self.state = CouplerState.FOUT
             self.reason = 'koppelbout weg terwijl de klink dicht is: kar los geraakt?'
             return self.reason

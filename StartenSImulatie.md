@@ -201,7 +201,8 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
-- **Bevestigen door de operator:** na `dock_cart` (kar zit vast?) en bij `undock_cart` vóór het
+- **Bevestigen door de operator:** na `dock_cart` zonder klink (kar zit vast?; met klink is de
+  koppelbout-sensor de controle) en bij `undock_cart` vóór het
   achteruitrijden (kar los?) blijft de robot stilstaan (gevarenlichten aan) tot iemand antwoordt:
   ```bash
   ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: true}"    # goed: verder

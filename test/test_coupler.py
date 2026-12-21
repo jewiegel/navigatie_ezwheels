@@ -145,9 +145,9 @@ class TestCoupler(unittest.TestCase):
         rig.coupler.request_lock(rig.t)
         rig.until_done()
         rig.bolt = False
-        rig.run(0.1)
-        self.assertIs(rig.coupler.state, CouplerState.VERGRENDELD)   # kort weg: ruis
-        rig.run(0.2)
+        rig.run(4.5)
+        self.assertIs(rig.coupler.state, CouplerState.VERGRENDELD)   # korter dan 5 s: hobbel
+        rig.run(0.6)
         self.assertIs(rig.coupler.state, CouplerState.FOUT)
         self.assertIn('los geraakt', rig.coupler.reason)
         self.assertEqual(rig.coupler.servo_deg, CouplerConfig().closed_deg)   # niets aangeraakt

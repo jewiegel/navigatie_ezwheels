@@ -212,9 +212,14 @@ zonder microcontroller zou `dock_cart` anders altijd mislukken.
 
 Volgorde agent/launch maakt niet uit. Wat er dan gebeurt:
 
-- `dock_cart`: na het onderrijden `coupler/lock true`. De klink sluit pas als de sensor de
-  koppelbout 0,2 s ziet; ziet hij hem niet, of is de microcontroller weg, dan mislukt de
-  stap (en `max_retries` probeert opnieuw). Daarna vraagt de robot de operator.
+- `dock_cart`: begint altijd met de klink open. Na het onderrijden zoekt hij de koppelbout:
+  ziet de sensor hem niet, dan kruipt hij tot 5 cm terug en daarna tot 5 cm voorbij de
+  verwachte plek, en stopt zodra hij hem ziet. Dan `coupler/lock true` (sluit pas als de bout
+  0,2 s stabiel is). Bout niet gevonden of microcontroller weg: de stap mislukt en
+  `max_retries` probeert opnieuw; pas daarna `WAITING_OPERATOR`. Geen operatorvraag: de sensor
+  is de controle.
+- Gekoppeld en de bout 5 s weg (`bolt_lost_s`): `coupler` gaat naar `fout` en meldt de kar los
+  (`cart/set_attached false`): de robot rijdt weer in modus `normaal`.
 - `undock_cart`: de robot zet zich op het punt, opent de klink, vraagt de operator ("is de
   kar los?") en rijdt pas na bevestiging (`/operator/confirm`) achteruit.
 
