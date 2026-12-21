@@ -21,6 +21,7 @@ Parameters (base_link, meter; standaard de kar en robot uit de simulatie):
   modes_file               profielen       (share/my_bot/config/modes.yaml)
   cart_length, cart_width  buitenmaat kar                                     (0.70, 0.845)
   cart_center_x            kar-midden t.o.v. base_link = -dock_cart.drive_in_extra  (0.0)
+  cart_center_y            idem opzij = -dock_cart.dock_offset_y  (0.0)
   footprint_margin         marge om de kar in de voetafdruk voor Nav2           (0.13)
   robot_radius             minimale halve maat van de kar-footprint (robot zelf)  (0.22)
                            Footprints zonder kar staan per modus in modes_file.
@@ -58,7 +59,8 @@ class ModeManagerNode(Node):
         config = ProfileLoader.load(param('modes_file', os.path.join(
             get_package_share_directory('my_bot'), 'config', 'modes.yaml')))
         cart = CartGeometry(param('cart_length', 0.70), param('cart_width', 0.845),
-                            param('cart_center_x', 0.0), param('footprint_margin', 0.13))
+                            param('cart_center_x', 0.0), param('footprint_margin', 0.13),
+                            center_y=param('cart_center_y', 0.0))
         robot_radius = param('robot_radius', 0.22)
         default_mode = param('default_mode', '') or config.default_mode
 

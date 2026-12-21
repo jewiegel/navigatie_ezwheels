@@ -45,6 +45,17 @@ def points_in_lane(points, cart, half_x: float, half_lane: float):
             if abs(transform(inv, p)[0]) <= half_x and abs(transform(inv, p)[1]) < half_lane]
 
 
+def bolt_lanes(y0: float, step: float, max_y: float):
+    """Zijwaartse banen (kar-frame y, +y = links) om de koppelbout te zoeken, in stapjes: eerst
+    de ene kant op naar buiten, dan de andere. y0: waar de robot al gezocht heeft; banen binnen
+    step/2 daarvan vallen af. Eerst naar de as toe: links ervan (y0 >= 0) eerst naar rechts."""
+    n = round(max_y / step)
+    lanes = [k * step for k in range(-n, n + 1) if abs(k * step - y0) > step / 2]
+    right = sorted((y for y in lanes if y < y0), reverse=True)
+    left = sorted(y for y in lanes if y > y0)
+    return right + left if y0 >= 0 else left + right
+
+
 def _clamp(v, lo, hi):
     return max(lo, min(hi, v))
 

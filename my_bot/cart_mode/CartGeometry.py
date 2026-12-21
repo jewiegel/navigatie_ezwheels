@@ -12,6 +12,7 @@ class CartGeometry:
     """De gekoppelde kar t.o.v. base_link.
 
     center_x: kar-midden t.o.v. base_link (= -dock_cart.drive_in_extra).
+    center_y: idem opzij (= -dock_cart.dock_offset_y; robot rechts van de kar-as: kar links).
     margin: zover steken de zwenkwielen (gedraaid) buiten de buitenmaat uit. Een zwenkwiel
     reikt naloop + beugeluiteinde (0.03 + 0.12) rond zijn as op 0.31: tot 0.46, dus 0.11
     voorbij de kar (0.35); plus 2 cm lidarruis."""
@@ -19,18 +20,20 @@ class CartGeometry:
     width: float
     center_x: float = 0.0
     margin: float = 0.13
+    center_y: float = 0.0
 
     def contains(self, x: float, y: float) -> bool:
         """Ligt punt (x, y) op de kar, wielen inbegrepen?"""
         return (abs(x - self.center_x) <= self.length / 2 + self.margin
-                and abs(y) <= self.width / 2 + self.margin)
+                and abs(y - self.center_y) <= self.width / 2 + self.margin)
 
     def footprint(self, robot_radius: float) -> list[tuple[float, float]]:
         """Rechthoek om kar en robot samen (tegen de klok in), voor Nav2."""
         front = max(self.center_x + self.length / 2 + self.margin, robot_radius)
         back = min(self.center_x - self.length / 2 - self.margin, -robot_radius)
-        half_y = max(self.width / 2 + self.margin, robot_radius)
-        return [(front, half_y), (back, half_y), (back, -half_y), (front, -half_y)]
+        left = max(self.center_y + self.width / 2 + self.margin, robot_radius)
+        right = min(self.center_y - self.width / 2 - self.margin, -robot_radius)
+        return [(front, left), (back, left), (back, right), (front, right)]
 
 
 def circle_footprint(radius: float, sides: int = 16) -> list[tuple[float, float]]:

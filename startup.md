@@ -86,7 +86,7 @@ Routes horen bij één kaart. Bewaar ze samen, met **absolute paden** en **buite
 | `timing_file` | `share/hospital_robot_bringup/config/timing.yaml` | blokkadetijden |
 | `foxglove` | `true` | foxglove_bridge op poort 8765 |
 | `hmi` | `true` | HMI-bridge (MQTT); `false` als supervisor `hmi-bridge` al draait |
-| `coupler` | `false` | kar-klink via micro-ROS, zie stap 9 |
+| `coupler` | `true` | kar-klink via micro-ROS, zie stap 9; `false` = `dock_cart` zonder klink (operator bevestigt) |
 | `hmi_broker` | `localhost` | MQTT-broker; anders bv. `10.1.0.2` |
 | `hmi_start_route` | leeg | route voor de startknop op de HMI; leeg = knop doet niets |
 
@@ -169,8 +169,9 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 
 Inductieve sensor LJ12A3-4-Z/BX (koppelbout boven de koppelplaat) en servo TD-8120MG (sluit
 de klink, geen positiefeedback) op een microcontroller met micro-ROS. De koppelstappen zitten
-in `CouplerNode` (`my_bot/coupler/`), dezelfde als in de simulatie. Staat standaard **uit**:
-zonder microcontroller zou `dock_cart` anders altijd mislukken.
+in `CouplerNode` (`my_bot/coupler/`), dezelfde als in de simulatie. Staat standaard **aan**
+(ook via supervisor): zonder microcontroller en agent mislukt `dock_cart` dan. Zonder klink
+rijden: `coupler:=false`.
 
 ### Starten met klink
 
@@ -194,11 +195,10 @@ zonder microcontroller zou `dock_cart` anders altijd mislukken.
    ```
    `ros2 topic list`/`info` geven bij micro-ROS-topics `Failed to parse type hash` en zijn
    onbetrouwbaar; `echo` met het type erbij werkt wel.
-4. **Navigatie met klink**, in de container. Supervisor start zonder `coupler:=true`, dus
-   eerst stoppen:
+4. **Navigatie**: supervisor start hem al met klink. Handmatig starten kan ook:
    ```bash
    supervisorctl stop hospital-robot
-   ros2 launch hospital_robot_bringup robot.launch.py coupler:=true hmi:=false \
+   ros2 launch hospital_robot_bringup robot.launch.py hmi:=false \
      map:=/maps/<locatie>/map.yaml routes_file:=/maps/<locatie>/routes.yaml
    ```
    `hmi:=false` omdat supervisor de HMI-bridge al apart draait (`hmi-bridge`); twee bridges
@@ -212,9 +212,14 @@ zonder microcontroller zou `dock_cart` anders altijd mislukken.
 
 Volgorde agent/launch maakt niet uit. Wat er dan gebeurt:
 
-- `dock_cart`: begint altijd met de klink open. Na het onderrijden zoekt hij de koppelbout:
-  ziet de sensor hem niet, dan kruipt hij tot 5 cm terug en daarna tot 5 cm voorbij de
-  verwachte plek, en stopt zodra hij hem ziet. Dan `coupler/lock true` (sluit pas als de bout
+- `dock_cart`: begint altijd met de klink open. Na het onderrijden zoekt hij de koppelbout,
+  en stopt zodra de sensor hem ziet. Nooit verder dan de inrijdiepte: daar tikt de robot het
+  koppelstuk al aan. Eerst in zijn eigen baan (kruipend tot 5 cm terug), dan in stapjes van
+  1 cm opzij tot 3 cm: eerst de kant naar de as van de kar toe (op de as: rechts), stap voor
+  stap naar buiten, dan de andere kant. Per stap: achteruit tot 40 cm voor de verwachte plek,
+  intussen naar de nieuwe baan sturen, en vooruit; de laatste 5 cm kruipend.
+  Banen waar de lidar een wiel ziet slaat hij over. Met klink bepaalt de bout de plek (geen
+  check op x/y, wel op de hoek). Dan `coupler/lock true` (sluit pas als de bout
   0,2 s stabiel is). Bout niet gevonden of microcontroller weg: de stap mislukt en
   `max_retries` probeert opnieuw; pas daarna `WAITING_OPERATOR`. Geen operatorvraag: de sensor
   is de controle.
@@ -242,8 +247,11 @@ Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eig
   omkeren (metaal = `true`).
 - Servo: eigen voeding 5-6 V die de blokkeerstroom aankan (enkele ampères), massa gedeeld met
   de microcontroller. Niet uit de 5 V van de microcontroller voeden.
-- Positie: gedockt staat `base_link` `DRIVE_IN_EXTRA` (0,30 m) voorbij het kar-midden. Zit de
-  koppelbout midden onder de kar, dan hoort de sensor 0,30 m achter `base_link`.
+- Positie: gedockt staat `base_link` `DRIVE_IN_EXTRA` (0,35 m) voorbij het kar-midden en
+  `DOCK_OFFSET_Y` (nu 0; -0,05 = 5 cm rechts) naast de kar-as, als de bout uit het midden zit. Beide
+  in `robot.launch.py`; de kar-modus (wielfilter, voetafdruk Nav2) rekent met dezelfde waarden.
+  Let op: tussen robot en kar-wielen zit maar een paar cm; staat een wiel in de verschoven
+  rijbaan, dan weigert `dock_cart` in te rijden ("iets in de rijbaan").
 - Testen zonder kar: `ros2 topic echo /coupler/state --qos-durability transient_local`, metaal
   voor de sensor houden en `ros2 service call /coupler/lock std_srvs/srv/SetBool "{data: true}"`.
 
@@ -263,6 +271,6 @@ Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eig
 | HMI-lampen reageren niet | `MQTT verbonden` niet in de log van de hmi_bridge: andere `hmi_broker` opgeven |
 | Foxglove verbindt niet | `foxglove:=false`, bridge niet geïnstalleerd, of verkeerd IP |
 | HMI-bridge meldt steeds opnieuw `MQTT verbonden` | Twee bridges (supervisor `hmi-bridge` + launch): starten met `hmi:=false` |
-| `dock_cart` klinkt niet / `use_coupler` is `False` | Gestart zonder `coupler:=true` (supervisor doet dat niet) |
-| `klink vergrendelen: coupler niet bereikbaar` | `coupler` draait niet: `coupler:=true` vergeten |
+| `dock_cart` klinkt niet / `use_coupler` is `False` | Gestart met `coupler:=false` |
+| `klink vergrendelen: coupler niet bereikbaar` | `coupler` draait niet: gestart met `coupler:=false`? |
 | Klink: microcontroller niet bereikbaar | Agent draait niet, of ESP niet aangesloten: `./start_agent.sh`, `/esp32_counter` moet tellen |

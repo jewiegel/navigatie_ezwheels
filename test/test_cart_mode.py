@@ -14,6 +14,7 @@ from cart_mode import CartGeometry, circle_footprint, fov_slice, mask_scan  # no
 LIDAR = (0.30, 0.0, 0.0)                     # laser_link in base_link (simulatie)
 SIM = CartGeometry(0.70, 0.845)              # gedockt: kar-midden op base_link
 REAL = CartGeometry(0.70, 0.845, center_x=-0.30)
+SIDE = CartGeometry(0.70, 0.845, center_x=-0.35, center_y=0.05)  # robot 5 cm rechts van de as
 # Zwenkwiel naar buiten gedraaid: draai-as (0.31, 0.35) + naloop + beugeluiteinde (0.03 + 0.12).
 # Naar voren gedraaid kwam dit in de simulatie buiten de oude marge (0.08) en blokkeerde draaien.
 REACH = 0.03 + 0.12
@@ -43,16 +44,20 @@ class TestCartGeometry(unittest.TestCase):
         for x, y in ((0.31, 0.35), (-0.31, -0.35), SWIVELLED_WHEEL, FORWARD_WHEEL):
             self.assertTrue(SIM.contains(x, y), (x, y))
 
+    def test_cart_beside_the_robot_moves_the_wheel_filter(self):
+        self.assertTrue(SIDE.contains(-0.35 + 0.31, 0.05 + 0.35 + 0.12))     # wiel links, gedraaid
+        self.assertFalse(SIDE.contains(-0.35, 0.05 - 0.4225 - 0.14))        # net naast rechts
+
     def test_not_contains_things_next_to_the_cart(self):
         self.assertFalse(SIM.contains(0.0, 0.62))   # muur naast de kar
         self.assertFalse(SIM.contains(0.62, 0.0))   # iets voor de kar
 
     def test_footprint_covers_cart_wheels_and_robot(self):
-        for cart in (SIM, REAL):
+        for cart in (SIM, REAL, SIDE):
             poly = cart.footprint(robot_radius=0.22)
-            cx = cart.center_x
-            for p in ((cx + 0.31, 0.35), (cx - 0.31, -0.35), (cx + 0.31, SWIVELLED_WHEEL[1]),
-                      (cx + FORWARD_WHEEL[0], -0.35),
+            cx, cy = cart.center_x, cart.center_y
+            for p in ((cx + 0.31, cy + 0.35), (cx - 0.31, cy - 0.35),
+                      (cx + 0.31, cy + SWIVELLED_WHEEL[1]), (cx + FORWARD_WHEEL[0], cy - 0.35),
                       (0.21, 0.0), (-0.21, 0.0), (0.0, 0.21)):
                 self.assertTrue(inside_polygon(p, poly), (cart, p))
 

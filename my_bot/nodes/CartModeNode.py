@@ -19,6 +19,7 @@ Interface:
 Parameters (base_link, meter; standaard de kar uit de simulatie):
   cart_length, cart_width  buitenmaat kar                              (0.70, 0.845)
   cart_center_x            kar-midden t.o.v. base_link = -dock_cart.drive_in_extra (0.0)
+  cart_center_y            idem opzij = -dock_cart.dock_offset_y (0.0)
   margin                   zover steken gedraaide zwenkwielen buiten de kar uit  (0.13)
   fov_deg                  kijkhoek van de scan voor Nav2, graden          (360 = niet knippen)
 """
@@ -45,7 +46,8 @@ class CartModeNode(Node):
             return self.declare_parameter(name, default).value
 
         self._cart = CartGeometry(param('cart_length', 0.70), param('cart_width', 0.845),
-                                  param('cart_center_x', 0.0), param('margin', 0.13))
+                                  param('cart_center_x', 0.0), param('margin', 0.13),
+                                  center_y=param('cart_center_y', 0.0))
         self._fov = math.radians(param('fov_deg', 360.0))
         self._attached = False
         self._sensor = {}   # frame_id -> pose van de lidar in base_link (vast, één keer opzoeken)

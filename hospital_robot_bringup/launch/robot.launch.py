@@ -42,7 +42,8 @@ from nav2_common.launch import RewrittenYaml
 # Echte kar en robot in meter, gedeeld door dock_cart, mode_manager en cart_mode.
 CART_LENGTH = 0.72      # buitenmaat kar in de rijrichting
 CART_WIDTH = 0.860      # buitenmaat kar dwars
-DRIVE_IN_EXTRA = 0.30   # gedockt: base_link zoveel voorbij het kar-midden
+DRIVE_IN_EXTRA = 0.35   # gedockt: base_link zoveel voorbij het kar-midden
+DOCK_OFFSET_Y = 0.0     # gedockt: base_link zoveel links (+) / rechts (-) van de kar-as
 
 
 def _include(package, launch_file, arguments):
@@ -115,7 +116,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'hmi', default_value='true', description='Start the HMI bridge (MQTT)'),
         DeclareLaunchArgument(
-            'coupler', default_value='false',
+            'coupler', default_value='true',
             description='true: kar-klink via micro-ROS (CouplerNode; micro-ROS agent apart '
                         'starten). false: dock_cart zonder klink'),
         DeclareLaunchArgument(
@@ -154,6 +155,7 @@ def generate_launch_description():
                 'dock_cart.depth_offset': 0.055,
                 'dock_cart.robot_half_width': 0.275,  # halve breedte robot (buitenkant wielen)
                 'dock_cart.drive_in_extra': DRIVE_IN_EXTRA,
+                'dock_cart.dock_offset_y': DOCK_OFFSET_Y,
                 'dock_cart.axle_x': 0.13,        # draaipunt robot (midden wielas) t.o.v. base_link
                 'dock_cart.use_coupler': LaunchConfiguration('coupler'),
             }]),
@@ -172,6 +174,7 @@ def generate_launch_description():
                 'cart_length': CART_LENGTH,
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
+                'cart_center_y': -DOCK_OFFSET_Y,
                 'footprint_margin': 0.05,   # voetafdruk Nav2: kleiner dan het wielfilter (margin)
                 'robot_radius': 0.22,   # kar-footprint minstens zo groot als de robot
             }]),
@@ -182,6 +185,7 @@ def generate_launch_description():
                 'cart_length': CART_LENGTH,
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
+                'cart_center_y': -DOCK_OFFSET_Y,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
                 'fov_deg': 220.0,       # kijkhoek scan voor Nav2 (lidar zelf: 264 graden)
             }]),
