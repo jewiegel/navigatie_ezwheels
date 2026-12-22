@@ -15,8 +15,8 @@ import unittest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
 
 from actions.docking import (  # noqa: E402
-    axis_cmd, bolt_lanes, compose, drive_heading, inverse, measure_cart, point_cmd, points_in_lane,
-    rotate_cmd, stable_points, transform, wrap)
+    axis_cmd, bolt_lanes, compose, drive_heading, free_lanes, inverse, measure_cart, point_cmd,
+    points_in_lane, rotate_cmd, stable_points, transform, wrap)
 
 # De echte zorgkar: draai-assen van de zwenkwielen, wiel op lidarhoogte, naloop
 CASTORS = [(0.31, 0.35), (0.31, -0.35), (-0.31, 0.35), (-0.31, -0.35)]
@@ -279,6 +279,15 @@ class TestRegelaar(unittest.TestCase):
         # +6 mm (links): +1 cm ligt binnen 5 mm van waar hij al zocht; daarna dichtstbij
         self.assertEqual(cm(0.006), [0, 2, -1, 3, -2, -3])
         self.assertEqual(cm(-0.006), [0, -2, 1, -3, 2, 3])
+
+    def test_zoekbaan_alleen_met_marge_naast_de_wielen(self):
+        """Eén scanpunt van een wielbeugel binnen halve breedte + marge sluit de baan al uit:
+        de robot duwde de kar weg in banen die volgens de lidar net pasten."""
+        cart = (2.0, 1.0, 0.3)
+        points = [transform(cart, (-0.25, 0.285)), transform(cart, (0.30, -0.30))]
+        lanes = [y / 100 for y in range(-8, 9)]
+        free = free_lanes(lanes, points, cart, 0.65, 0.245 + 0.02)
+        self.assertEqual([round(100 * y) for y in free], [-3, -2, -1, 0, 1, 2])
 
     def test_bout_zoeken_baan_wisselen(self):
         """Als DockCarTask._find_bolt: per baan achteruit naar start_x (sensor boven de rand van

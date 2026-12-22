@@ -17,8 +17,8 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
 from . import (
-    axis_cmd, bolt_lanes, compose, drive_heading, inverse, measure_cart, points_in_lane, rotate_cmd,
-    stable_points, transform)
+    axis_cmd, bolt_lanes, compose, drive_heading, free_lanes, inverse, measure_cart, points_in_lane,
+    rotate_cmd, stable_points, transform)
 from ..WaypointTaskServerBase import TaskResult, WaypointTaskServerBase
 
 STAGE_M = 1.0             # daar precies op de as uitlijnen, dan recht naar binnen
@@ -30,7 +30,7 @@ CHECK_MARGIN = 0.06       # nameting: zoveel mag de kar van de vorige meting lig
 SCANS = 30                # stilstaand zoveel scans nemen ...
 STABLE_FRACTION = 0.3     # ... en alleen punten houden die in 30% ervan terugkomen
 SETTLE_S = 0.5            # na stoppen even wachten voor de eerste scan
-LANE_MARGIN = 0.02        # m: punten zo dicht bij de robot geven een waarschuwing
+LANE_MARGIN = 0.02        # m: punten zo dicht bij de robot: waarschuwing; geen zoekbaan voor de bout
 LANE_BLOCK_POINTS = 5     # zoveel punten binnen de robotbreedte = obstakel: niet inrijden
 MAX_RANGE_M = 3.0
 LOOP_S = 0.05
@@ -476,12 +476,10 @@ class DockCarTask(WaypointTaskServerBase):
         start_x = min(end_x, -self._cart_half[0] + self._axle_x - self._sensor_x)
         self._run(lambda: axis_cmd(self._rel(self._axle()), start_x))
         y0 = self._rel(self._axle())[1]
-        lanes = [None]   # None: de eigen baan
-        for lane in bolt_lanes(y0, BOLT_LANE_STEP, BOLT_LANE_MAX):
-            blocking = points_in_lane(self._evidence, compose(cart, (0.0, lane, 0.0)),
-                                      self._cart_half[0] + self._extra, self._half_width)
-            if len(blocking) < LANE_BLOCK_POINTS:
-                lanes.append(lane)
+        # Strenger dan de eigen baan: opzij raakt de robot anders de zwenkwielen en duwt de kar weg.
+        lanes = [None] + free_lanes(   # None: de eigen baan
+            bolt_lanes(y0, BOLT_LANE_STEP, BOLT_LANE_MAX), self._evidence, cart,
+            self._cart_half[0] + self._extra, self._half_width + LANE_MARGIN)
         self._log.info('koppelbout zoeken: banen opzij die passen (cm): '
                        + (', '.join(f'{100 * y:+.0f}' for y in lanes[1:]) or 'geen'))
         try:

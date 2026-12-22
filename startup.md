@@ -220,7 +220,7 @@ Volgorde agent/launch maakt niet uit. Wat er dan gebeurt:
   schoot hij erover, dan kruipt hij terug. Eerst zijn eigen baan, dan in stapjes van 1 cm
   opzij (eerst de kant naar de as van de kar toe): achteruit tot de rand van de kar, intussen
   naar de nieuwe baan sturen, en weer vooruit vegen. Alleen banen waar de robot volgens de
-  lidar tussen de wielen past (hooguit 8 cm opzij). Bij het koppelen meldt hij waar de kar
+  lidar met 2 cm ruimte tussen de wielen past (hooguit 8 cm opzij). Bij het koppelen meldt hij waar de kar
   echt zit (`cart/center`): voetafdruk en wielfilter volgen dat. Met klink bepaalt de bout de plek (geen
   check op x/y, wel op de hoek). Dan `coupler/lock true` (sluit pas als de bout
   0,2 s stabiel is). Bout niet gevonden of microcontroller weg: de stap mislukt en

@@ -56,6 +56,14 @@ def bolt_lanes(y0: float, step: float, max_y: float):
     return sorted(lanes, key=lambda y: (round(abs(y - y0), 6), (y - y0) * away > 0))
 
 
+def free_lanes(lanes, points, cart, half_x: float, half_lane: float):
+    """De banen (kar-frame y) waarin geen enkel scanpunt binnen half_lane ligt. half_lane = halve
+    robotbreedte plus marge: de lidar ziet alleen de voorkant van wielen en beugels, en bij het
+    wisselen van baan zwaait de robot iets uit."""
+    return [y for y in lanes
+            if not points_in_lane(points, compose(cart, (0.0, y, 0.0)), half_x, half_lane)]
+
+
 def _clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
