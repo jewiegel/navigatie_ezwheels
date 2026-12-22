@@ -295,7 +295,8 @@ class DockCarTask(WaypointTaskServerBase):
         self._cart = self._entry   # frame: x langs de inrijlijn, 0 = uitlijnplek
         try:
             x, y, th = self._rel(self._axle())
-            if not (-0.05 <= x <= STAGE_M + self._couple_forward + 0.10 and abs(y) <= 0.10
+            if not (-0.05 <= x <= STAGE_M + self._extra + self._couple_forward + 0.10
+                    and abs(y) <= 0.10
                     and abs(th) <= math.radians(10)):
                 raise _Abort('robot staat niet meer op de inrijlijn (weggereden?): zet hem '
                              'met de hand voor de kar en start opnieuw')
@@ -310,7 +311,10 @@ class DockCarTask(WaypointTaskServerBase):
                 time.sleep(SETTLE_S)
             feedback(f'herhaling {attempt}: terug naar de uitlijnplek voor de kar')
             start_x = self._rel(self._axle())[0]
-            self._run(lambda: self._drive_out_cmd(0.0, start_x))
+            if self._bolt:   # de bout moet loskomen, anders rijdt de kar mee
+                self._run(lambda: self._drive_out_cmd(0.0, start_x))
+            else:   # bout gemist: onderweg kan de sensor er alsnog overheen komen, dat is goed
+                self._run(lambda: axis_cmd(self._rel(self._axle()), 0.0))
             self._entry = None
             return TaskResult(True, 'terug op de uitlijnplek')
         except _Abort as e:
