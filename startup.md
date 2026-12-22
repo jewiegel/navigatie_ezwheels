@@ -158,8 +158,9 @@ ros2 topic echo /hmi/mqtt_connected --qos-durability transient_local
 ## 8. Instellingen
 
 - `hospital_robot_bringup/config/timing.yaml`: `progress_timeout_s` (10 s zonder 0,5 m
-  voortgang), `blockade_grace_s` (3 s stilstaan, met kar daarna 0,3 m terug, en opnieuw
-  proberen, 2x, voordat hij 'geblokkeerd' meldt) en `blockade_wait_s` (10 s tussen twee checks).
+  voortgang), `blockade_grace_s` (3 s stilstaan en opnieuw proberen, 2x, voordat hij
+  'geblokkeerd' meldt; om de beurt met kar 0,3 m terug, of de costmaps 3 x 3 m rond de robot
+  leegmaken en 3 s opnieuw scannen) en `blockade_wait_s` (10 s tussen twee checks).
 - `config/nav2_params_robot.yaml`: o.a. `max_vel_x` (0,5 m/s), `xy_goal_tolerance` /
   `yaw_goal_tolerance` (0,25), `inflation_radius` (0,80 m), detectieafstand
   (`obstacle_max_range`, grootte local costmap).
@@ -223,13 +224,14 @@ Volgorde agent/launch maakt niet uit. Wat er dan gebeurt:
   lidar met 2 cm ruimte tussen de wielen past (hooguit 8 cm opzij). Bij het koppelen meldt hij waar de kar
   echt zit (`cart/center`): voetafdruk en wielfilter volgen dat. Met klink bepaalt de bout de plek (geen
   check op x/y, wel op de hoek). Dan `coupler/lock true` (sluit pas als de bout
-  0,2 s stabiel is). Bout niet gevonden of microcontroller weg: de stap mislukt en
+  0,2 s stabiel is). Bout kwijt na het rechtdraaien: kruipend tot 3 cm terug. Geweigerd omdat de
+  bout niet stabiel in beeld is: tot 3 keer, 0,5 s ertussen. Bout niet gevonden of microcontroller weg: de stap mislukt en
   `max_retries` probeert opnieuw; pas daarna `WAITING_OPERATOR`. Geen operatorvraag: de sensor
   is de controle.
 - Gekoppeld en de bout 5 s weg (`bolt_lost_s`): `coupler` gaat naar `fout` en meldt de kar los
   (`cart/set_attached false`): de robot rijdt weer in modus `normaal`.
-- `undock_cart`: de robot zet zich op het punt, opent de klink, vraagt de operator ("is de
-  kar los?") en rijdt pas na bevestiging (`/operator/confirm`) achteruit.
+- `undock_cart`: de robot zet zich op het punt, opent de klink en rijdt meteen achteruit, zonder
+  operatorvraag. Ziet de sensor de bout na 10 cm nog, dan rijdt de kar mee: hij stopt.
 
 Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eigen berichten):
 
@@ -272,6 +274,7 @@ Firmware: `CouplerComponent` in ez-wheels-micro-ros (alleen `std_msgs`, geen eig
 | Opgeslagen routes weg na een build of herstart | Relatief `routes_file`, of bestand niet op een blijvende map; kijk in de log welk pad hij gebruikt |
 | Robot blijft "geblokkeerd" bij één waypoint | Waypoint te dicht bij een muur: `cancel_mission`, waypoint verplaatsen |
 | HMI-lampen reageren niet | `MQTT verbonden` niet in de log van de hmi_bridge: andere `hmi_broker` opgeven |
+| Costmap toont iets dat er niet meer is | Kijk eerst of het achter en naast de robot echt vrij is (wat de lidar niet ziet, vergeet hij), dan `ros2 service call /local_costmap/clear_around_local_costmap nav2_msgs/srv/ClearCostmapAroundRobot "{reset_distance: 3.0}"` en hetzelfde met `global` |
 | Foxglove verbindt niet | `foxglove:=false`, bridge niet geïnstalleerd, of verkeerd IP |
 | HMI-bridge meldt steeds opnieuw `MQTT verbonden` | Twee bridges (supervisor `hmi-bridge` + launch): starten met `hmi:=false` |
 | `dock_cart` klinkt niet / `use_coupler` is `False` | Gestart met `coupler:=false` |

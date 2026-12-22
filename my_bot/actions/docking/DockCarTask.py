@@ -16,6 +16,8 @@ from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
+from coupler import BOLT_NOT_READY
+
 from . import (
     axis_cmd, bolt_lanes, compose, drive_heading, free_lanes, inverse, measure_cart, points_in_lane,
     rotate_cmd, stable_points, transform)
@@ -52,6 +54,8 @@ COUPLER_TIMEOUT_S = 8.0   # coupler/lock antwoordt na de reistijd van de klink (
 # robot het koppelstuk al aan.
 BOLT_SWEEP_V, BOLT_SEARCH_V, BOLT_HOME_M = 0.05, 0.02, 0.03
 BOLT_STABLE_S = 0.3       # CouplerNode sluit pas als de bout 0,2 s stabiel gezien is
+# Vergrendelen geweigerd omdat de bout niet stabiel in beeld is: zo vaak en zo lang ertussen
+LOCK_ATTEMPTS, LOCK_RETRY_S = 3, 0.5
 # Banen opzij, BOLT_LANE_STEP uit elkaar (sensor ~12 mm breed) tot hooguit BOLT_LANE_MAX; banen
 # waar de robot niet tussen de wielen past (lidar) vallen af.
 BOLT_LANE_STEP, BOLT_LANE_MAX = 0.01, 0.08
@@ -248,6 +252,8 @@ class DockCarTask(WaypointTaskServerBase):
             else:
                 self._run(lambda: axis_cmd(self._rel(self._axle()), end_x))
             self._run(lambda: self._rotate_cmd())
+            if self._use_coupler:
+                self._recover_bolt(feedback)
             x, y, th = self._rel(self._base())
             x -= self._extra
             message = (f'gedockt: afwijking x={1000 * x:+.1f} mm, y={1000 * y:+.1f} mm, '
@@ -364,9 +370,8 @@ class DockCarTask(WaypointTaskServerBase):
         kar moet blijven staan; distance (m, optioneel): standaard STAGE_M, zoals dock_cart.
 
         Eerst exact op x, y, yaw (_to_exact): binnen UNDOCK_TOL_XY en UNDOCK_TOL_TH, anders
-        mislukt. Dan de klink open (coupler/lock false) en toestemming van de operator
-        (operator/confirm): de kar moet echt los zijn, anders trekt de robot hem mee. false =
-        mislukt, de robot blijft staan. Dan loskoppelen (mode_manager: modus normaal) en
+        mislukt. Dan de klink open (coupler/lock false); zonder klink in plaats daarvan
+        toestemming van de operator (operator/confirm; false = mislukt, robot blijft staan). Dan loskoppelen (mode_manager: modus normaal) en
         achteruit. Na RELEASE_CHECK_M achteruit moet de koppelbout uit de sensor zijn; ziet hij
         hem nog, dan rijdt de kar mee: stoppen. Achteruit op odometrie via cmd_vel: de lidar
         kijkt alleen naar voren en de collision_monitor zou de kar-wielen als obstakel zien."""
@@ -394,7 +399,8 @@ class DockCarTask(WaypointTaskServerBase):
                 if self._use_coupler:
                     feedback('klink openen')
                     self._lock_coupler(False)
-                self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit')
+                else:   # zonder klink moet iemand de kar losmaken
+                    self._wait_for_operator(feedback, 'is de kar los? Dan rijdt de robot achteruit')
                 feedback('kar loskoppelen')
                 self._set_cart(False)
                 time.sleep(SETTLE_S)
@@ -517,11 +523,29 @@ class DockCarTask(WaypointTaskServerBase):
         if not self._bolt_seen:
             return False
         time.sleep(SETTLE_S)   # verse sensorberichten na het stoppen
-        if not self._bolt:
-            back = self._rel(self._axle())[0] - BOLT_HOME_M
-            self._run(lambda: None if self._bolt else axis_cmd(
-                self._rel(self._axle()), back, v_max=BOLT_SEARCH_V))
+        self._creep_back_to_bolt()
         return self._bolt
+
+    def _creep_back_to_bolt(self):
+        """Kruipend terug tot de sensor de bout ziet, hooguit BOLT_HOME_M."""
+        back = self._rel(self._axle())[0] - BOLT_HOME_M
+        self._run(lambda: None if self._bolt else axis_cmd(
+            self._rel(self._axle()), back, v_max=BOLT_SEARCH_V))
+
+    def _recover_bolt(self, feedback):
+        """Na het rechtdraaien: de sensor kan van de bout geschoven zijn. Dan kruipend terug, in
+        de baan waar de robot nu staat (niet naar de rijlijn sturen: de bout kan opzij zitten)."""
+        time.sleep(BOLT_STABLE_S)   # verse sensorberichten na het draaien
+        if self._bolt:
+            return
+        feedback('koppelbout kwijt na het rechtdraaien: terugzoeken')
+        cart = self._cart
+        self._cart = compose(cart, (0.0, self._rel(self._axle())[1], 0.0))
+        try:
+            self._creep_back_to_bolt()
+        finally:
+            self._cart = cart
+        time.sleep(BOLT_STABLE_S)
 
     def _on_bolt(self, msg):
         self._bolt = msg.data
@@ -539,12 +563,19 @@ class DockCarTask(WaypointTaskServerBase):
         return axis_cmd(rel, stop_x)
 
     def _lock_coupler(self, lock):
-        """Klink vergrendelen of openen via CouplerNode; wacht tot hij klaar is."""
+        """Klink vergrendelen of openen via CouplerNode; wacht tot hij klaar is. Geweigerd omdat
+        de bout niet stabiel in beeld is: tot LOCK_ATTEMPTS keer; elke andere fout: mislukt."""
         what = 'klink vergrendelen' if lock else 'klink openen'
         if not self._coupler.wait_for_service(timeout_sec=2.0):
             raise _Abort(f'{what}: coupler niet bereikbaar (coupler/lock)')
-        response = self._wait(self._coupler.call_async(SetBool.Request(data=lock)),
-                              COUPLER_TIMEOUT_S)
+        for attempt in range(1, LOCK_ATTEMPTS + 1):
+            response = self._wait(self._coupler.call_async(SetBool.Request(data=lock)),
+                                  COUPLER_TIMEOUT_S)
+            if (response.success or attempt == LOCK_ATTEMPTS
+                    or not response.message.startswith(BOLT_NOT_READY)):
+                break
+            self._log.info(f'{what}: {response.message}; opnieuw ({attempt}/{LOCK_ATTEMPTS})')
+            time.sleep(LOCK_RETRY_S)
         if not response.success:
             raise _Abort(f'{what}: {response.message}')
         self._log.info(f'{what}: {response.message}')

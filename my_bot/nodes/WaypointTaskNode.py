@@ -18,9 +18,9 @@ Interface:
           pub dock_cart/markers (visualization_msgs/MarkerArray, odom): ROI, midden van de
               punten per wiel en gemeten kar, voor RViz/Foxglove. Elke meting: ~/.ros/dock_cart_*.json
   action  undock_cart  (idem)  exact op params x, y, yaw (robot-midden, map; 1 cm, 0,5 graden),
-          dan na toestemming van de operator kar loskoppelen (cart/set_attached False) en recht achteruit eronder uit (standaard 1 m, params
+          dan (zonder klink: na toestemming van de operator) kar loskoppelen (cart/set_attached False) en recht achteruit eronder uit (standaard 1 m, params
           distance); alleen als cart/attached True is
-  service operator/confirm (std_srvs/SetBool): de robot staat stil tot de operator antwoordt,
+  service operator/confirm (std_srvs/SetBool), alleen zonder klink: de robot staat stil tot de operator antwoordt,
           na dock_cart (kar zit vast?) en vóór het achteruitrijden bij undock_cart (kar los?):
           true = goed, verder; false = actie mislukt
 

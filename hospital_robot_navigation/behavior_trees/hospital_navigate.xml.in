@@ -10,8 +10,8 @@
   Planning through all poses at once makes the path fold back on itself at a
   turn-around waypoint, which makes DWB oscillate before reaching it.
 
-  If planning or following still fails after the grace retries (wait; with the cart
-  also back up 0.3 m), the blockade procedure reports navigation/blocked=true once,
+  If planning or following still fails after the grace retries (wait, then in turn:
+  with the cart back up 0.3 m / clear the costmaps around the robot and rescan), the blockade procedure reports navigation/blocked=true once,
   then repeats clear far-away costmap cells -> wait -> plan to the current waypoint
   until a plan succeeds, then reports false and resumes. The wait comes after
   clearing so the sensors can re-mark a remaining obstacle before the check.
@@ -65,11 +65,21 @@
                     <!-- Met kar: weinig draairuimte, en MPPI kan een keerpunt in het pad niet volgen
                          (blijft op de plek wiebelen). Stukje recht terug, waar hij net vandaan kwam;
                          BackUp toetst de kar-voetafdruk in de local costmap. Lukt dat niet: toch opnieuw. -->
-                    <ForceSuccess>
-                      <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="FAILURE">
-                        <BackUp backup_dist="0.3" backup_speed="0.08" time_allowance="10.0"/>
-                      </BlackboardCheckString>
-                    </ForceSuccess>
+                    <!-- Om de beurt: eerst terug (kent nog wat er achter hem staat), de keer erna de costmaps
+                         3 x 3 m rond de robot leeg en stilstaand opnieuw scannen: wat buiten de kijkhoek komt,
+                         blijft anders staan, ook als het weg is. Niet vaker: achter de robot ziet de lidar niets. -->
+                    <RoundRobin name="BackUpThenRescan">
+                      <ForceSuccess>
+                        <BlackboardCheckString value_A="{selected_planner}" value_B="CartPlanner" return_on_mismatch="FAILURE">
+                          <BackUp backup_dist="0.3" backup_speed="0.08" time_allowance="10.0"/>
+                        </BlackboardCheckString>
+                      </ForceSuccess>
+                      <Sequence name="Rescan">
+                        <ClearCostmapAroundRobot name="RescanLocal" service_name="local_costmap/clear_around_local_costmap" reset_distance="3.0"/>
+                        <ClearCostmapAroundRobot name="RescanGlobal" service_name="global_costmap/clear_around_global_costmap" reset_distance="3.0"/>
+                        <Wait wait_duration="${blockade_grace_s}"/>
+                      </Sequence>
+                    </RoundRobin>
                   </Sequence>
                 </RecoveryNode>
                 <PopWaypoint input_goals="{goals}" output_goals="{goals}"/>

@@ -22,6 +22,10 @@ from dataclasses import dataclass
 from enum import Enum
 
 
+# Begin van de weigering als de bout niet stabiel in beeld is: opnieuw vragen kan helpen (dock_cart)
+BOLT_NOT_READY = ('koppelbout niet gedetecteerd', 'koppelbout nog geen')
+
+
 class CouplerState(Enum):
     ONBEKEND = 'onbekend'
     OPEN = 'open'

@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'my_bot')))
 
 from coupler import (  # noqa: E402
-    Coupler, CouplerConfig, CouplerState, SimHardware, SimHardwareConfig)
+    BOLT_NOT_READY, Coupler, CouplerConfig, CouplerState, SimHardware, SimHardwareConfig)
 
 DT = 0.05
 
@@ -78,6 +78,7 @@ class TestCoupler(unittest.TestCase):
         started, message = rig.coupler.request_lock(rig.t)
         self.assertFalse(started)
         self.assertIn('niet gedetecteerd', message)
+        self.assertTrue(message.startswith(BOLT_NOT_READY))   # dock_cart vraagt dan opnieuw
         self.assertIsNone(rig.coupler.servo_deg)
 
     def test_lock_needs_stable_bolt(self):
@@ -85,7 +86,9 @@ class TestCoupler(unittest.TestCase):
         rig.run(0.5)
         rig.bolt = True
         rig.run(0.1)
-        self.assertFalse(rig.coupler.request_lock(rig.t)[0])
+        started, message = rig.coupler.request_lock(rig.t)
+        self.assertFalse(started)
+        self.assertTrue(message.startswith(BOLT_NOT_READY))
         rig.run(0.2)
         self.assertTrue(rig.coupler.request_lock(rig.t)[0])
 

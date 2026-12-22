@@ -65,8 +65,8 @@ def test_render_fills_all_placeholders(template):
     rendered = render_bt(_template(template), TEST_VALUES)
     assert '${' not in rendered
     root = ET.fromstring(rendered)
-    # Eerst de korte wachttijd voor 'geblokkeerd', dan die van de blokkadeprocedure.
-    assert [w.get('wait_duration') for w in root.iter('Wait')] == ['2.5', '7.5']
+    # Eerst de korte wachttijd voor 'geblokkeerd' (ook na het wissen), dan de blokkadeprocedure.
+    assert [w.get('wait_duration') for w in root.iter('Wait')] == ['2.5', '2.5', '7.5']
     retries = {n.get('name'): n.get('num_attempts') for n in root.iter('RetryUntilSuccessful')}
     # Gives up after N tries to clear one blockade, or after N blockades in one goal.
     assert retries == {'KeepNavigating': '4', 'WaitUntilClear': '4'}

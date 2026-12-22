@@ -201,8 +201,8 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
     `robot_half_width`, zie `WaypointTaskNode.py`). `depth_offset` één keer inmeten: staat
     de robot na het docken X cm te kort voor het kar-midden, tel X/100 erbij op.
   - Na het docken niet draaien onder de kar: zet (nog) geen waypoint na `dock_cart`.
-- **Bevestigen door de operator:** na `dock_cart` zonder klink (kar zit vast?; met klink is de
-  koppelbout-sensor de controle) en bij `undock_cart` vóór het
+- **Bevestigen door de operator, alleen zonder klink** (met klink is de koppelbout-sensor de
+  controle): na `dock_cart` (kar zit vast?) en bij `undock_cart` vóór het
   achteruitrijden (kar los?) blijft de robot stilstaan (gevarenlichten aan) tot iemand antwoordt:
   ```bash
   ros2 service call /operator/confirm std_srvs/srv/SetBool "{data: true}"    # goed: verder
@@ -214,7 +214,7 @@ Routes staan in het `routes_file` en worden bij elke aanvraag opnieuw gelezen.
   `map`, waar de kar moet blijven): binnen 1 cm en 0,5°, tot 3 pogingen, anders mislukt.
   Exact ten opzichte van de kaart zoals AMCL hem bij de start schat. Het waypoint moet al
   binnen 0,5 m liggen (Nav2 brengt hem, dit stuk rijdt hij zelf, buiten de collision_monitor).
-  Dan opent hij de klink en vraagt hij de operator of de kar los is; pas na `true` koppelt hij
+  Dan opent hij de klink (zonder klink vraagt hij de operator of de kar los is), koppelt hij
   los (`cart/set_attached false`: modus `normaal`) en rijdt recht achteruit eronder uit,
   standaard 1 m: terug naar de plek waar `dock_cart` uitlijnde. Ziet de sensor de koppelbout
   na 10 cm nog, dan rijdt de kar mee (klink niet open): hij stopt en meldt dat. De servo heeft
