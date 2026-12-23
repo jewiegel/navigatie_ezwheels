@@ -107,7 +107,7 @@ def generate_launch_description():
         # /laser_1/scan_nav voor collision_monitor (costmaps: FRONT_SCAN, zie boven).
         Node(
             package='my_bot', executable='CartModeNode.py', name='cart_mode', output='screen',
-            parameters=[{'fov_deg': 220.0}]),   # als in robot.launch.py
+            parameters=[{'fov_deg': 200.0}]),   # als in robot.launch.py
         Node(package='my_bot', executable='PlanVizNode.py', name='plan_viz', output='screen'),
         # Geen HMI-bridge hier: die draait altijd als eigen supervisor-programma (hmi-bridge).
         # Een tweede bridge met dezelfde MQTT-client-id gooit de eerste steeds van de broker.

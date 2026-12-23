@@ -162,7 +162,7 @@ def generate_launch_description():
                 'cart_width': CART_WIDTH,
                 'cart_center_x': -DRIVE_IN_EXTRA,
                 'margin': 0.13,         # gedraaide zwenkwielen + beugel steken zover buiten de kar uit
-                'fov_deg': 220.0,       # kijkhoek scan voor Nav2 (lidar zelf: 264 graden)
+                'fov_deg': 200.0,       # kijkhoek scan voor Nav2 (lidar zelf: 264 graden)
             }]),
         Node(
             package='my_bot', executable='HMIBridgeNode.py', name='hmi_bridge',

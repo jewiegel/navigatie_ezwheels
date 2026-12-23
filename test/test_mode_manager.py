@@ -143,7 +143,7 @@ class TestProfileLoader(unittest.TestCase):
         self.assertEqual(kar.footprint, FootprintType.CART)
         self.assertEqual(kar.preconditions, ('cart_coupled',))
         self.assertEqual(sim.profiles['normaal'].inflation_radius, 0.55)
-        self.assertEqual(robot.profiles['normaal'].inflation_radius, 0.40)
+        self.assertEqual(robot.profiles['normaal'].inflation_radius, 0.46)
         self.assertEqual(sim.localization_nodes, {LocalizationType.AMCL: ['amcl'],
                                                   LocalizationType.SLAM: ['slam_toolbox']})
         for config in (sim, robot):
@@ -154,12 +154,13 @@ class TestProfileLoader(unittest.TestCase):
             local, global_ = explore.polygons
             self.assertEqual(len(local), 19)
             self.assertEqual(global_, ((0.22, 0.245), (0.22, -0.245), (-0.38, -0.245), (-0.38, 0.245)))
-            normaal = config.profiles['normaal']
-            self.assertEqual(normaal.footprint, FootprintType.POLYGON)
-            self.assertEqual(normaal.polygons[0], normaal.polygons[1])   # één lijst: beide costmaps
-            self.assertEqual(len(normaal.polygons[0]), 16)
+            self.assertEqual(config.profiles['normaal'].footprint, FootprintType.POLYGON)
+        normaal = sim.profiles['normaal']
+        self.assertEqual(normaal.polygons[0], normaal.polygons[1])   # één lijst: beide costmaps
+        self.assertEqual(len(normaal.polygons[0]), 16)
         self.assertEqual(sim.profiles['normaal'].polygons[0][0], (0.357, 0.0))
-        self.assertEqual(robot.profiles['normaal'].polygons[0][0], (0.224, 0.0))
+        # Echte robot: dezelfde vorm als bij exploratie (achterkant steekt 38 cm uit, geen cirkel).
+        self.assertEqual(robot.profiles['normaal'].polygons, robot.profiles['exploratie'].polygons)
 
     def test_normal_footprint_matches_nav2_params(self):
         # Beginwaarde in de Nav2-params = footprint van de standaardmodus (geen sprong bij starten).
