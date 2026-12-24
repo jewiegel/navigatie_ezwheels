@@ -79,22 +79,23 @@
             </Inverter>
           </Fallback>
           <Sequence name="BlockadeProcedure">
-            <PublishBlocked blocked="true"/>
-            <Fallback name="ClearOrGiveUp">
-              <RetryUntilSuccessful num_attempts="${blockade_attempts}" name="WaitUntilClear">
-                <Sequence>
-                  <!-- Keep obstacles near the robot: the lidar has a blind spot behind it, so a
-                       full clear would forget a wall there and the plan would go through it. -->
-                  <ClearCostmapExceptRegion name="ClearLocal" service_name="local_costmap/clear_except_local_costmap" reset_distance="3.0"/>
-                  <ClearCostmapExceptRegion name="ClearGlobal" service_name="global_costmap/clear_except_global_costmap" reset_distance="3.0"/>
-                  <Wait wait_duration="${blockade_wait_s}"/>
-                  <GetNextWaypoint goals="{goals}" goal="{goal}"/>
-                  <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
-                </Sequence>
-              </RetryUntilSuccessful>
-              <SetBlackboard output_key="gave_up" value="true"/>
-            </Fallback>
-            <PublishBlocked blocked="false"/>
+            <!-- true while its child runs; false when it ends or the goal is canceled. -->
+            <PublishBlocked>
+              <Fallback name="ClearOrGiveUp">
+                <RetryUntilSuccessful num_attempts="${blockade_attempts}" name="WaitUntilClear">
+                  <Sequence>
+                    <!-- Keep obstacles near the robot: the lidar has a blind spot behind it, so a
+                         full clear would forget a wall there and the plan would go through it. -->
+                    <ClearCostmapExceptRegion name="ClearLocal" service_name="local_costmap/clear_except_local_costmap" reset_distance="3.0"/>
+                    <ClearCostmapExceptRegion name="ClearGlobal" service_name="global_costmap/clear_except_global_costmap" reset_distance="3.0"/>
+                    <Wait wait_duration="${blockade_wait_s}"/>
+                    <GetNextWaypoint goals="{goals}" goal="{goal}"/>
+                    <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
+                  </Sequence>
+                </RetryUntilSuccessful>
+                <SetBlackboard output_key="gave_up" value="true"/>
+              </Fallback>
+            </PublishBlocked>
             <!-- Cleared: fail, so KeepNavigating resumes. Gave up: succeed, so KeepNavigating stops at once. -->
             <BlackboardCheckString value_A="{gave_up}" value_B="true" return_on_mismatch="FAILURE">
               <AlwaysSuccess/>

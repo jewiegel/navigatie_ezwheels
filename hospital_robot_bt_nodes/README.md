@@ -5,7 +5,7 @@ Eigen BehaviorTree.CPP-plugins (v3, zoals Nav2 in ROS 2 Iron) voor de ziekenhuis
 | Bibliotheek | Inhoud |
 |---|---|
 | `hospital_robot_path_block_check` | `PathBlockCheck`: pure logica (alleen berichttypen) — loopt `lookahead_m` meter langs een `nav_msgs/Path` en kijkt of een cel in een `nav2_msgs/Costmap` `>= lethal_threshold` is. Punten buiten de costmap blokkeren niet; leeg pad of lege costmap = niet geblokkeerd. |
-| `hospital_robot_publish_blocked_bt_node` | BT-node `PublishBlocked` (SyncAction) |
+| `hospital_robot_publish_blocked_bt_node` | BT-node `PublishBlocked` (Decorator) |
 | `hospital_robot_is_path_blocked_bt_node` | BT-node `IsPathBlocked` (Condition) |
 | `hospital_robot_get_next_waypoint_bt_node` | BT-node `GetNextWaypoint` (SyncAction): `goals` → `goal` = eerste waypoint; `FAILURE` als de lijst leeg is |
 | `hospital_robot_pop_waypoint_bt_node` | BT-node `PopWaypoint` (SyncAction): `input_goals` → `output_goals` zonder het eerste (bereikte) waypoint |
@@ -17,11 +17,10 @@ Nav2-lijst (dat doet `hospital_robot_bringup` automatisch).
 
 ## Poorten
 
-**`PublishBlocked`** — publiceert `std_msgs/Bool` (depth 1, reliable, transient_local), geeft altijd `SUCCESS`.
+**`PublishBlocked`** — publiceert `std_msgs/Bool` (depth 1, reliable, transient_local): `true` zodra zijn kind start, `false` als het klaar is of het doel geannuleerd wordt. Geeft de status van het kind terug.
 
 | Poort | Type | Standaard | |
 |---|---|---|---|
-| `blocked` | bool | — (verplicht) | ontbreekt of geen bool → `BT::RuntimeError` |
 | `topic` | string | `navigation/blocked` | relatief, valt onder de namespace |
 
 **`IsPathBlocked`** — `SUCCESS` als het pad geblokkeerd is, anders `FAILURE` (ook zonder pad of costmap).
@@ -46,6 +45,6 @@ colcon test-result --test-result-base build/hospital_robot_bt_nodes --verbose
 
 gtests: `test_path_block_check` (vrij pad, lethal binnen/net voorbij lookahead,
 pad deels buiten de costmap, leeg pad, lege costmap), `test_publish_blocked`
-(juiste waarde op het topic, ontbrekende/ongeldige poort), `test_is_path_blocked`
+(`true` tijdens het kind, `false` na afloop en bij annuleren), `test_is_path_blocked`
 (SUCCESS/FAILURE met een kunstmatige costmap, geen pad, geen costmap),
 `test_waypoint_nodes` (volgende waypoint, lege lijst, verwijderen). Plus ament_lint.

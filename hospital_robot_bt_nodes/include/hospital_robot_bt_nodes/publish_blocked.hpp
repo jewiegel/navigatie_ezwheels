@@ -17,16 +17,17 @@
 
 #include <string>
 
-#include "behaviortree_cpp_v3/action_node.h"
+#include "behaviortree_cpp_v3/decorator_node.h"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/bool.hpp"
 
 namespace hospital_robot_bt_nodes
 {
 
-/// Publishes the input port `blocked` as std_msgs/Bool and always returns SUCCESS.
+/// Decorator: publishes true when its child starts and false when the child finishes or is
+/// halted (goal canceled), so 'blocked' never outlives the blockade. Returns the child status.
 /// The publisher is transient_local, so late subscribers get the last value.
-class PublishBlocked : public BT::SyncActionNode
+class PublishBlocked : public BT::DecoratorNode
 {
 public:
   PublishBlocked(const std::string & name, const BT::NodeConfiguration & config);
@@ -34,13 +35,14 @@ public:
   static BT::PortsList providedPorts()
   {
     return {
-      BT::InputPort<bool>("blocked", "Value to publish"),
       BT::InputPort<std::string>("topic", "navigation/blocked", "Relative topic name"),
     };
   }
 
 private:
   BT::NodeStatus tick() override;
+  void halt() override;
+  void publish(bool blocked);
 
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr publisher_;
 };

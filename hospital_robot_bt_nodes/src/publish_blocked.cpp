@@ -20,7 +20,7 @@ namespace hospital_robot_bt_nodes
 {
 
 PublishBlocked::PublishBlocked(const std::string & name, const BT::NodeConfiguration & config)
-: BT::SyncActionNode(name, config)
+: BT::DecoratorNode(name, config)
 {
   auto node = config.blackboard->get<rclcpp::Node::SharedPtr>("node");
   std::string topic = "navigation/blocked";
@@ -31,16 +31,31 @@ PublishBlocked::PublishBlocked(const std::string & name, const BT::NodeConfigura
 
 BT::NodeStatus PublishBlocked::tick()
 {
-  auto blocked = getInput<bool>("blocked");
-  if (!blocked) {
-    throw BT::RuntimeError(
-            "PublishBlocked [", name(),
-            "]: required input port 'blocked' is missing or not a bool: ", blocked.error());
+  if (status() == BT::NodeStatus::IDLE) {
+    publish(true);
   }
+  setStatus(BT::NodeStatus::RUNNING);
+  const BT::NodeStatus child_status = child_node_->executeTick();
+  if (child_status != BT::NodeStatus::RUNNING) {
+    publish(false);
+  }
+  return child_status;
+}
+
+void PublishBlocked::halt()
+{
+  if (status() == BT::NodeStatus::RUNNING) {
+    publish(false);
+  }
+  BT::DecoratorNode::halt();
+  setStatus(BT::NodeStatus::IDLE);   // the base class does not; tick() publishes true from IDLE
+}
+
+void PublishBlocked::publish(bool blocked)
+{
   std_msgs::msg::Bool msg;
-  msg.data = blocked.value();
+  msg.data = blocked;
   publisher_->publish(msg);
-  return BT::NodeStatus::SUCCESS;
 }
 
 }  // namespace hospital_robot_bt_nodes

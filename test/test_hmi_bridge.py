@@ -34,6 +34,7 @@ class FakeNode:
         self.params, self.t = params, 0.0
         self.subs, self.calls, self.published, self.logs = {}, [], [], []
         self.nodes = []
+        self.publishers = 1
 
     def declare_parameter(self, name, default):
         return SimpleNamespace(value=self.params.get(name, default))
@@ -49,6 +50,9 @@ class FakeNode:
 
     def mqtt_publish(self, topic, payload):
         self.published.append((topic, payload))
+
+    def count_publishers(self, topic):
+        return self.publishers
 
     def get_node_names(self):
         return self.nodes
@@ -107,6 +111,22 @@ class TestOutputs(unittest.TestCase):
         node.subs['mission_status'](String(data='DRIVING gang_a'))
         node.subs['navigation/blocked'](Bool(data=True))
         self.assertEqual(state.payloads(0)['robot/outputs/state_id'], b'1')
+
+    def test_navigatie_weg_tijdens_blokkade(self):
+        buzzer, lamps, state = BuzzerOutput(), LampsOutput(), StateOutput()
+        nodes = [setup(part) for part in (buzzer, lamps, state)]
+        nodes[0].subs['buzzer_pattern'](String(data='elke_5s'))
+        nodes[1].subs['indicators'](String(data='gevaar'))
+        nodes[2].subs['navigation/blocked'](Bool(data=True))
+        self.assertEqual(buzzer.payloads(5.1)['robot/outputs/buzzer'], b'1')
+        self.assertEqual(lamps.payloads(5.1)['robot/outputs/lamp_links'], b'1')
+        self.assertEqual(state.payloads(5.1)['robot/outputs/state_id'], b'1')
+        for publishers in (0, 1):       # gestopt, en ook na een herstart niet opnieuw
+            for node in nodes:
+                node.publishers = publishers
+            self.assertEqual(buzzer.payloads(10.1)['robot/outputs/buzzer'], b'0')
+            self.assertEqual(lamps.payloads(10.1)['robot/outputs/lamp_links'], b'0')
+            self.assertEqual(state.payloads(10.1)['robot/outputs/state_id'], b'0')
 
     def test_batterij(self):
         battery = BatteryOutput()

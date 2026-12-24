@@ -23,4 +23,6 @@ class BuzzerOutput(MqttOutput):
             self.ctx.get_logger().warn(f'Buzzer: {e}')
 
     def payloads(self, now):
+        if self.publisher_gone('buzzer_pattern'):
+            self.player.play('uit', now)
         return {TOPIC: bit(self.player.is_on(now))}

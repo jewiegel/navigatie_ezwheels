@@ -24,6 +24,8 @@ class LampsOutput(MqttOutput):
             self.blinkers, self.since = msg.data, self.ctx.now()
 
     def payloads(self, now):
+        if self.publisher_gone('indicators'):
+            self.blinkers = 'uit'
         on = (now - self.since) % self.period < self.period / 2
         return {TOPIC_LEFT: bit(on and self.blinkers in ('links', 'gevaar')),
                 TOPIC_RIGHT: bit(on and self.blinkers in ('rechts', 'gevaar'))}

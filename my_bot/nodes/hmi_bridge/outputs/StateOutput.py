@@ -34,6 +34,8 @@ class StateOutput(MqttOutput):
         self.blocked = msg.data
 
     def payloads(self, now):
+        if self.publisher_gone('navigation/blocked'):
+            self.mission, self.blocked = '', False
         state = self.mission.split(' ', 1)[0]
         return {TOPIC_STATE: PATROL_STATES.get(state, state.lower() or 'idle').encode('utf-8'),
                 TOPIC_STATE_ID: bit(self.blocked or state == 'BLOCKED')}
